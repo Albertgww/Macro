@@ -22,10 +22,24 @@ The macro editor opens at the same size, right next to it.
 ## Download
 
 1. Open the [latest release](../../releases/latest) and download **MacroPop.exe** (Windows 10/11, 64-bit).
-2. Run it. Nothing to install and no .NET needed: the file is self-contained.
-3. Windows SmartScreen may warn because the file is not code-signed. Click **More info → Run anyway**.
+2. Make the folder `%LOCALAPPDATA%\Programs\MacroPop` (paste it in the Explorer address bar) and move
+   **MacroPop.exe** into it.
+3. Run it. Nothing to install and no .NET needed: the file is self-contained.
+4. Windows SmartScreen may warn because the file is not code-signed. Click **More info → Run anyway**.
 
 It starts in the tray and turns on *Start with Windows* (turn it off on the General page).
+
+### If your antivirus blocks it
+
+Some antivirus programs (for example Malwarebytes, "MachineLearning/Anomalous") quarantine MacroPop.
+This is a guess, not a known virus: the file is new, not code-signed, and reads and sends mouse and keyboard
+input like every macro tool. The source code is all in this repository.
+
+1. Open your antivirus and restore MacroPop from its quarantine.
+2. Add the folder `%LOCALAPPDATA%\Programs\MacroPop` to its exceptions
+   (Malwarebytes: **Settings → Allow List → Add → Allow a file or folder**;
+   Windows Security: **Virus & threat protection → Manage settings → Exclusions → Add an exclusion → Folder**).
+3. Start MacroPop again.
 
 ## Offline and private
 
@@ -161,7 +175,10 @@ The picture is copied to `%AppData%\MacroPop\backgrounds\`; **{REMOVE}** brings 
 
 ### Import / export
 
-Macros and whole folders export to `.macropop.json` files. Import never overwrites; everything gets new ids.
+Share a macro or a whole folder with **⇪** on its row in the library: **Save as file to send** writes a
+`.macropop.json` file, **Copy as text** copies the same thing to paste in a chat. A folder brings all of its macros.
+The receiver presses **IMPORT** (or drops the file on the window) or copies the text and presses **PASTE**.
+A shared folder arrives as a new folder. Import never overwrites; everything gets new ids.
 See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` first in each step object.
 
 ## Default hotkeys
@@ -169,7 +186,7 @@ See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` f
 | Action | Default |
 | --- | --- |
 | Pop-up trigger (hold) | Mouse Button 4 (`XButton1`) |
-| Panic: stop all macros, release all keys | `Pause` |
+| Stop all macros, release all keys | Hold the pop-up trigger for 6 seconds (or **STOP ALL**) |
 | Pass-through: pause/resume all hooks | `Ctrl+Alt+P` |
 | Record start/stop | `Ctrl+Alt+R` |
 | Run pop-up item | `1`–`8` while the pop-up is open |
@@ -181,7 +198,7 @@ All of these can be changed on the **Triggers** page. MacroPop warns when you ch
 
 ## Safety
 
-- **Panic key** (`Pause`) stops every macro and releases every key or button a macro holds.
+- **STOP ALL** (bottom of the window) stops every macro and releases every key or button a macro holds.
 - **Hold the pop-up button for 6 seconds** to do the same: every macro stops and held keys are released. Letting go
   afterwards does nothing.
 - The tray icon turns **red** while a macro runs or while recording, grey while hooks are paused.
