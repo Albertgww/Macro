@@ -96,8 +96,6 @@ public sealed class MainViewModel : ObservableObject
         PreviewPopupCommand = new RelayCommand(Controller.PreviewPopup);
         ShowMoreCommand = new RelayCommand(Controller.ShowMore);
         LoadSamplesCommand = new RelayCommand(LoadSamples);
-        DismissWelcomeCommand = new RelayCommand(() => ShowWelcome = false);
-        ShowWelcomeCommand = new RelayCommand(() => ShowWelcome = true);
 
         SelectedProfile = Profiles.FirstOrDefault(p => p.IsGlobal) ?? Profiles.FirstOrDefault();
         RebuildLibrary();
@@ -862,30 +860,6 @@ public sealed class MainViewModel : ObservableObject
     public ICommand ResetColorCommand => _resetColor ??= new RelayCommand(p => (p as ColorSlotViewModel)?.Set(null));
     private ICommand? _resetColor;
 
-    // ------------------------------------------------------------------ getting started
-
-    public bool ShowWelcome
-    {
-        get => Settings.General.ShowWelcome;
-        set
-        {
-            Settings.General.ShowWelcome = value;
-            Raise();
-            Edited();
-        }
-    }
-
-    public string WelcomeText
-    {
-        get
-        {
-            var h = Settings.Hotkeys;
-            return $"1  HOLD {Friendly(Settings.Trigger.Input)} IN ANY APP. A MENU OPENS AT YOUR CURSOR.\n" +
-                   "2  RELEASE OVER A MACRO TO RUN IT (OR PRESS 1-8). A QUICK TAP STILL WORKS AS NORMAL.\n" +
-                   $"3  PRESS {Friendly(h.RecordToggle)} TO RECORD A NEW MACRO. PRESS IT AGAIN TO STOP.\n" +
-                   $"4  {Friendly(h.Panic)} (OR HOLDING THE POP-UP BUTTON 6 S) STOPS EVERYTHING. CLOSING THIS WINDOW KEEPS MACRO RUNNING IN THE TRAY.";
-        }
-    }
 
     /// <summary>Readable name for a hotkey string, e.g. XButton1 → MOUSE BUTTON 4 (BACK).</summary>
     public static string Friendly(string? hotkey)
@@ -947,8 +921,6 @@ public sealed class MainViewModel : ObservableObject
     public ICommand PreviewPopupCommand { get; }
     public ICommand ShowMoreCommand { get; }
     public ICommand LoadSamplesCommand { get; }
-    public ICommand DismissWelcomeCommand { get; }
-    public ICommand ShowWelcomeCommand { get; }
 
     // ------------------------------------------------------------------ refresh helpers
 
@@ -969,7 +941,6 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(SelectedProfileInfo));
         if (!ProfileModes.SequenceEqual(_lastProfileModes)) { _lastProfileModes = ProfileModes; Raise(nameof(ProfileModes)); }
         Raise(nameof(ContextText));
-        Raise(nameof(WelcomeText));
         StepsDisplayChanged?.Invoke();
     }
 

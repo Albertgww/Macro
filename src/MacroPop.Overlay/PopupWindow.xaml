@@ -97,7 +97,7 @@
             <Rectangle Height="1" Fill="{DynamicResource Brush.Border}" />
             <TextBlock Margin="12,6,12,8" FontSize="9.5" Foreground="{DynamicResource Brush.Dim}"
                        TextWrapping="Wrap"
-                       Text="RELEASE ON: NAME ▶ PLAY · ✎ EDIT · ● RE-RECORD · ✕ DELETE&#x0a;1-8 PLAY · SHIFT+1-8 RE-REC · E EDIT · DEL DELETE · ESC" />
+                       Text="1-8 PLAY · SHIFT RE-REC · E EDIT · DEL · ESC" />
         </StackPanel>
     </Border>
     <!-- the pop-up's own pointer, shown when a game hides or locks the mouse cursor -->

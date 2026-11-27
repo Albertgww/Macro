@@ -84,7 +84,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                <Image Source="pack://application:,,,/MacroPop;component/Assets/AppIcon.png" Width="22" Height="22"
+                <Image Source="pack://application:,,,/MacroPop;component/Assets/AppIcon.png" Width="28" Height="28"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <theme:PixelText Text="MACRO" PixelSize="2" Margin="10,0,0,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Brush.Text}" />
@@ -104,8 +104,6 @@
         <StackPanel>
             <theme:PixelText x:Name="PageTitle" Text="MACROS/(" PixelSize="5" Foreground="{DynamicResource Brush.Text}"
                              HorizontalAlignment="Left" />
-            <TextBlock x:Name="PageHint" FontSize="10.5" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
-                       Text="HOLD TRIGGER, RELEASE ON A MACRO." />
         </StackPanel>
         </Border>
 
@@ -128,26 +126,8 @@
         <Grid x:Name="Viewport" Grid.Row="3" Margin="14,0,14,12" ClipToBounds="True">
         <Grid x:Name="ScaleRoot" HorizontalAlignment="Left" VerticalAlignment="Top">
 
-            <!-- ===== MACROS: getting started + the library, in folders ===== -->
+            <!-- ===== MACROS: the library, in folders ===== -->
             <DockPanel x:Name="PageMacros">
-                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10"
-                        Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVis}}">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource HeadIcon}" Text="★" />
-                            <TextBlock Style="{StaticResource HeadText}" Text="GETTING STARTED" />
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" FontSize="11" LineHeight="16"
-                                   TextWrapping="Wrap" Text="{Binding WelcomeText}" />
-                        <WrapPanel Margin="0,8,0,0">
-                            <Button Content="TRY THE POP-UP" Command="{Binding PreviewPopupCommand}"
-                                    ToolTip="Shows the pop-up in the middle of the screen. Esc closes it." />
-                            <Button Content="GOT IT" Style="{StaticResource Btn.Dim}" Command="{Binding DismissWelcomeCommand}"
-                                    ToolTip="Hide this card. Bring it back on the General page." />
-                        </WrapPanel>
-                    </StackPanel>
-                </Border>
-
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top">
@@ -166,10 +146,8 @@
                                         ToolTip="Add macros or a folder from a .macropop.json file" />
                             </WrapPanel>
                             <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     Tag="SEARCH MACROS…  (CTRL+F)"
+                                     Tag="SEARCH…"
                                      ToolTip="Search name, group, tags, folder, hotkey" />
-                            <TextBlock FontSize="10" Foreground="{DynamicResource Brush.Dim}" Margin="2,0,0,6" TextWrapping="Wrap"
-                                       Text="⚙ FOLDER APPS · ✎ EDIT · DRAG TO MOVE" />
                         </StackPanel>
                         <Grid>
                         <ListBox x:Name="MacroList" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
@@ -375,19 +353,17 @@
                                              ToolTip="How long the trigger is held before the pop-up shows" />
                                 </StackPanel>
                                 <StackPanel Margin="6,0,0,0">
-                                    <TextBlock Style="{StaticResource Lbl}" Text="ITEMS (INCL. MORE…)" />
+                                    <TextBlock Style="{StaticResource Lbl}" Text="ITEMS" />
                                     <ComboBox ItemsSource="{Binding ItemCounts}" SelectedItem="{Binding Settings.Popup.ItemCount}" />
                                 </StackPanel>
                             </UniformGrid>
-                            <TextBlock Style="{StaticResource Lbl}" Text="AUTO-FADE AFTER NO INPUT (MS)" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="AUTO-CLOSE AFTER (MS)" />
                             <TextBox Text="{Binding Settings.Popup.AutoFadeMs, UpdateSourceTrigger=PropertyChanged}" />
-                            <CheckBox Content="FLASH A CONFIRMATION WHEN A MACRO FIRES" Margin="0,12,0,0" IsChecked="{Binding Settings.Popup.ShowFlash}" />
+                            <CheckBox Content="FLASH WHEN A MACRO RUNS" Margin="0,12,0,0" IsChecked="{Binding Settings.Popup.ShowFlash}" />
                             <TextBlock Style="{StaticResource Lbl}"
                                        Text="{Binding Settings.Popup.LockedCursorSpeed, StringFormat='POINTER SPEED IN GAMES {0:0.0}×'}" />
                             <Slider Minimum="0.2" Maximum="3" Value="{Binding Settings.Popup.LockedCursorSpeed}"
                                     ToolTip="Games that lock the mouse cursor: the pop-up shows its own pointer. This sets how fast it moves." />
-                            <TextBlock Style="{StaticResource Lbl}"
-                                       Text="GAMES THAT LOCK THE CURSOR GET A POP-UP POINTER." />
                             <WrapPanel Margin="0,12,0,0">
                                 <Button Content="PREVIEW POP-UP" Command="{Binding PreviewPopupCommand}" />
                                 <Button Content="OPEN MORE… LIST" Style="{StaticResource Btn.Dim}" Command="{Binding ShowMoreCommand}" />
@@ -406,13 +382,14 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◆" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="POP-UP TRIGGER" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="TRIGGER (BUTTON, KEY OR COMBO)" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="BUTTON OR KEY" />
                             <c:HotkeyBox x:Name="TriggerBox" Hotkey="{Binding Settings.Trigger.Input}" AllowEmpty="False" />
                             <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
                                        Text="{Binding Warning, ElementName=TriggerBox}"
                                        Visibility="{Binding Warning, ElementName=TriggerBox, Converter={StaticResource TextToVis}}" />
                             <TextBlock Style="{StaticResource Lbl}" Text="MODE" />
-                            <ComboBox ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding Settings.Trigger.Mode}" />
+                            <ComboBox ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding Settings.Trigger.Mode}"
+                                      ToolTip="Hold: hold to open, a quick tap passes through. Double-tap: tap, then hold." />
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Style="{StaticResource Lbl}" Text="HOLD THRESHOLD (MS)" />
@@ -423,9 +400,6 @@
                                     <TextBox Text="{Binding Settings.Trigger.DoubleTapWindowMs, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </UniformGrid>
-                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,10,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5"
-                                       LineHeight="15" TextWrapping="Wrap"
-                                       Text="HOLD: QUICK TAP PASSES THROUGH. RELEASE ON AN ITEM TO RUN.&#x0a;DOUBLE-TAP: TAP, THEN HOLD." />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Section}">
@@ -434,11 +408,11 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="!" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="GLOBAL HOTKEYS" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="PANIC (STOP ALL + RELEASE KEYS)" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="PANIC (STOP ALL)" />
                             <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.Panic}" AllowEmpty="False" />
-                            <TextBlock Style="{StaticResource Lbl}" Text="PASS-THROUGH (PAUSE HOOKS)" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="PAUSE MACRO" />
                             <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.PassThroughToggle}" />
-                            <TextBlock Style="{StaticResource Lbl}" Text="RECORD START / STOP" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="RECORD" />
                             <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.RecordToggle}" />
                         </StackPanel>
                     </Border>
@@ -449,7 +423,7 @@
                                 <TextBlock Style="{StaticResource HeadText}" Text="RECORDING" />
                             </StackPanel>
                             <CheckBox Margin="0,12,0,0" IsChecked="{Binding Settings.Recording.IgnoreMouseMovement}">
-                                <TextBlock TextWrapping="Wrap" Text="IGNORE MOUSE MOVEMENT (CLICKS STILL KEEP THEIR POSITION)" />
+                                <TextBlock TextWrapping="Wrap" Text="IGNORE MOUSE MOVEMENT" ToolTip="Clicks still keep their position" />
                             </CheckBox>
                             <TextBlock Style="{StaticResource Lbl}" Text="MOUSE POSITIONS" />
                             <ComboBox ItemsSource="{Binding CoordinateModes}" SelectedItem="{Binding Settings.Recording.CoordinateMode}" />
@@ -477,8 +451,8 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="≡" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="GENERAL" />
                             </StackPanel>
-                            <CheckBox Content="START WITH WINDOWS (IN THE TRAY)" Margin="0,12,0,0" IsChecked="{Binding StartWithWindows}" />
-                            <CheckBox Content="CLOSE BUTTON MINIMIZES TO TRAY" IsChecked="{Binding Settings.General.MinimizeToTray}" />
+                            <CheckBox Content="START WITH WINDOWS" Margin="0,12,0,0" IsChecked="{Binding StartWithWindows}" />
+                            <CheckBox Content="CLOSE TO TRAY" IsChecked="{Binding Settings.General.MinimizeToTray}" />
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Style="{StaticResource Lbl}" Text="THEME" />
@@ -490,13 +464,6 @@
                                               ToolTip="Bigger text in this window; pages scroll when they get too long" />
                                 </StackPanel>
                             </UniformGrid>
-                            <TextBlock Style="{StaticResource Lbl}" Text="BIGGER TEXT = MORE SCROLLING." />
-                            <WrapPanel Margin="0,12,0,0">
-                                <Button Content="SHOW GETTING STARTED" Style="{StaticResource Btn.Dim}" Command="{Binding ShowWelcomeCommand}"
-                                        ToolTip="Show the quick-start card on the Macros page again" />
-                            </WrapPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Margin="0,10,0,0"
-                                       Text="CTRL+N NEW · ENTER EDIT · CTRL+D COPY · CTRL+F FIND · F5 TEST · CTRL+S SAVE" />
                         </StackPanel>
                     </Border>
                     <!-- background picture (replaces the grid lines) -->
@@ -506,7 +473,6 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▨" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="BACKGROUND" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="ALWAYS FILLS THE WINDOW. SIZE + POSITION PICK THE PART." />
                             <TextBlock FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding BackgroundText}"
                                        ToolTip="{Binding BackgroundText}" />
                             <WrapPanel Margin="0,8,0,0">
@@ -548,7 +514,6 @@
                                     <TextBlock Style="{StaticResource HeadText}" Text="COLORS" />
                                 </StackPanel>
                             </DockPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="CLICK A SWATCH OR TYPE #RRGGBB. ↺ = THEME COLOR." />
                             <ItemsControl x:Name="ColorList" ItemsSource="{Binding ColorSlots}" Margin="0,4,0,0" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -608,7 +573,7 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5"
                                        LineHeight="15" TextWrapping="Wrap"
-                                       Text="JSON IN %APPDATA%\MACROPOP. LAST 10 BACKUPS KEPT." />
+                                       Text="SAVED AUTOMATICALLY. LAST 10 BACKUPS KEPT." />
                             <WrapPanel Margin="0,10,0,0">
                                 <Button Content="OPEN DATA FOLDER" Command="{Binding OpenDataFolderCommand}" />
                                 <Button Content="IMPORT" Style="{StaticResource Btn.Dim}" Command="{Binding ImportCommand}" />
@@ -624,7 +589,7 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5"
                                        LineHeight="15" TextWrapping="Wrap"
-                                       Text="FULLY OFFLINE: NO ACCOUNT, TELEMETRY OR NETWORK.&#x0a;STANDARD WINDOWS INPUT ONLY, NO ANTI-CHEAT BYPASS. CHECK EACH GAME'S RULES.&#x0a;PANIC KEY (PAUSE) OR HOLDING THE POP-UP BUTTON 6 S STOPS ALL." />
+                                       Text="OFFLINE. NO ACCOUNT OR TELEMETRY.&#x0a;STANDARD WINDOWS INPUT. CHECK EACH GAME'S RULES." />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -640,7 +605,7 @@
                     <Button Content="STOP ALL" Style="{StaticResource Btn.Danger}" Command="{Binding StopAllCommand}"
                             ToolTip="Stop every running macro and release held keys (same as the panic key, or holding the pop-up button for 6 seconds)" />
                     <Button Content="PAUSE" Style="{StaticResource Btn.Dim}" Command="{Binding PassThroughCommand}"
-                            ToolTip="Turn MacroPop off / on for a moment: the trigger and hotkeys then do nothing" />
+                            ToolTip="Turn Macro off / on for a moment: the trigger and hotkeys then do nothing" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock FontSize="12" Foreground="{DynamicResource Brush.Accent}" Text="{Binding StatusText, StringFormat='◉ {0}'}" />

@@ -106,13 +106,6 @@ public partial class MainWindow : Window
     {
         if (NavList.SelectedItem is not ListBoxItem { Tag: string tag } || PageMacros is null) return;
         PageTitle.Text = tag + "/(";
-        PageHint.Text = tag switch
-        {
-            "MACROS" => "HOLD TRIGGER, RELEASE ON A MACRO.",
-            "POP-UP" => "HOW THE POP-UP LOOKS AND ACTS.",
-            "TRIGGERS" => "WHAT OPENS IT, PLUS HOTKEYS.",
-            _ => "STARTUP, LOOKS, DATA.",
-        };
         PageMacros.Visibility = tag == "MACROS" ? Visibility.Visible : Visibility.Collapsed;
         PagePopup.Visibility = tag == "POP-UP" ? Visibility.Visible : Visibility.Collapsed;
         PageTriggers.Visibility = tag == "TRIGGERS" ? Visibility.Visible : Visibility.Collapsed;

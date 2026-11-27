@@ -47,7 +47,8 @@ public partial class App : Application
         int dataArg = Array.FindIndex(e.Args, a => string.Equals(a, "--data", StringComparison.OrdinalIgnoreCase));
         string? dataDir = dataArg >= 0 && dataArg + 1 < e.Args.Length ? Path.GetFullPath(e.Args[dataArg + 1]) : null;
         _store = new ConfigStore(dataDir);
-        bool firstRun = !_store.ConfigExists;
+        // Only a real first start gets the sample macros; a missing config.json is restored from backups.
+        bool firstRun = _store.IsFirstRun;
         var config = _store.Load();
         if (firstRun)
         {
@@ -79,6 +80,8 @@ public partial class App : Application
             return;
         }
         if (firstRun) _controller.SaveNow();
+        // Windows shutting down or logging off: write any edit that is still waiting to be saved.
+        SessionEnding += (_, _) => _controller?.SaveNow();
 
         var vm = new MainViewModel(_controller);
         _window = new MainWindow(vm);

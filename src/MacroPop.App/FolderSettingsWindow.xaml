@@ -172,7 +172,7 @@
                             </TextBox>
                         </DockPanel>
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="ONLY IF WINDOW TITLE CONTAINS (OPTIONAL)" />
+                                   Text="WINDOW TITLE CONTAINS (OPTIONAL)" />
                         <TextBox Text="{Binding TitleContains, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                 </Border>
@@ -186,7 +186,7 @@
                         </StackPanel>
                         <CheckBox Content="SHOW THE POP-UP IN THESE APPS" Margin="0,12,0,0" IsChecked="{Binding PopupEnabled}" />
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="OFF: TRIGGER WORKS AS NORMAL. HOTKEYS STILL WORK." />
+                                   Text="HOTKEYS WORK EITHER WAY." />
                     </StackPanel>
                 </Border>
 
@@ -198,7 +198,7 @@
                             <TextBlock Style="{StaticResource HeadText}" Text="MODES (OPTIONAL)" />
                         </StackPanel>
                         <TextBlock FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
-                                   Text="E.G. BUILDING, FARMING. A MACRO WITH A MODE ONLY SHOWS IN THAT MODE." />
+                                   Text="MACROS WITH A MODE ONLY SHOW IN THAT MODE." />
                         <TextBlock Style="{StaticResource Txt.Label}" Text="MODES (COMMA-SEPARATED)" />
                         <TextBox Text="{Binding ModesText, UpdateSourceTrigger=LostFocus}" />
                         <UniformGrid Columns="2">

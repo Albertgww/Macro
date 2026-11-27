@@ -30,15 +30,19 @@ public sealed class ConfigStore
 
     public bool ConfigExists => File.Exists(ConfigPath);
 
+    /// <summary>True only on the very first start: no config file and no backups either.</summary>
+    public bool IsFirstRun => !File.Exists(ConfigPath) && ListBackups().Count == 0;
+
     /// <summary>
-    /// Load config. A missing file gives a default config. A corrupt file is renamed aside and the newest
-    /// readable backup is used instead.
+    /// Load config. A missing or corrupt file is replaced by the newest readable backup (a corrupt file is
+    /// renamed aside first), so saved macros and settings are never silently swapped for defaults.
+    /// With no file and no backups (first start) it gives a default config.
     /// </summary>
     public AppConfig Load()
     {
         lock (_gate)
         {
-            if (!File.Exists(ConfigPath)) return AppConfig.CreateDefault();
+            if (!File.Exists(ConfigPath)) return NewestBackup() ?? AppConfig.CreateDefault();
             try
             {
                 return Json.DeserializeConfig(File.ReadAllText(ConfigPath));
@@ -47,14 +51,19 @@ public sealed class ConfigStore
             {
                 try { File.Move(ConfigPath, ConfigPath + $".corrupt-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); }
                 catch { /* keep going */ }
-                foreach (var backup in ListBackups())
-                {
-                    try { return Json.DeserializeConfig(File.ReadAllText(backup)); }
-                    catch { /* try the next one */ }
-                }
-                return AppConfig.CreateDefault();
+                return NewestBackup() ?? AppConfig.CreateDefault();
             }
         }
+    }
+
+    private AppConfig? NewestBackup()
+    {
+        foreach (var backup in ListBackups())
+        {
+            try { return Json.DeserializeConfig(File.ReadAllText(backup)); }
+            catch { /* try the next one */ }
+        }
+        return null;
     }
 
     /// <summary>Back up the current file, then write the new one atomically (temp file + replace).</summary>

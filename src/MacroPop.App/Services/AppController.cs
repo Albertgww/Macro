@@ -62,7 +62,7 @@ public sealed class AppController : IDisposable
         _sender = new InputSender(_hooks.IsPhysicallyDown);
         Engine = new PlaybackEngine(_sender);
         _recorder = new MacroRecorder(config.Settings.Recording);
-        _saveTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Background, (_, _) => SaveNow(), ui);
+        _saveTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => SaveNow(), ui);
         _saveTimer.Stop();
 
         Engine.RunningChanged += () => _ui.BeginInvoke(() => StateChanged?.Invoke());

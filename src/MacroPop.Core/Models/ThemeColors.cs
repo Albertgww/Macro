@@ -10,21 +10,14 @@ public static class ThemeColors
 
     public static readonly IReadOnlyList<Slot> Slots =
     [
-        new("Accent", "ACCENT (BUTTONS, SELECTION)"),
-        new("AccentSoft", "ACCENT BACKGROUND"),
+        // Only the colors that change the look a lot; the rest follow the theme.
+        new("Accent", "ACCENT"),
         new("Text", "TEXT"),
         new("Dim", "GRAY TEXT"),
-        new("Icon", "ICONS"),
-        new("Danger", "DANGER (DELETE, REC)"),
-        new("DangerSoft", "DANGER BACKGROUND"),
-        new("Bg", "WINDOW BACKGROUND"),
-        new("GridLine", "BACKGROUND GRID LINES"),
+        new("Danger", "DELETE / REC"),
+        new("Bg", "BACKGROUND"),
         new("Panel", "CARDS"),
-        new("PanelHead", "CARD HEADERS"),
-        new("Input", "TEXT BOXES"),
-        new("Border", "BORDERS"),
-        new("BorderHi", "STRONG BORDERS"),
-        new("Popup", "POP-UP BACKGROUND"),
+        new("Popup", "POP-UP"),
     ];
 
     public static bool IsSlot(string key) => Slots.Any(s => s.Key == key);

@@ -160,7 +160,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                <Image Source="pack://application:,,,/MacroPop;component/Assets/AppIcon.png" Width="22" Height="22"
+                <Image Source="pack://application:,,,/MacroPop;component/Assets/AppIcon.png" Width="28" Height="28"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <theme:PixelText Text="EDIT" PixelSize="2" Margin="10,0,0,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Brush.Text}" />
@@ -359,7 +359,7 @@
                         <CheckBox Content="REPEAT WHILE HOTKEY HELD" IsChecked="{Binding SelectedMacro.Playback.RepeatWhileHeld}"
                                   ToolTip="Keeps looping while the macro's direct hotkey is held down." />
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="RUN AGAIN TO STOP. PANIC KEY OR 6 S POP-UP HOLD STOPS ALL." />
+                                   Text="RUN AGAIN TO STOP." />
                     </StackPanel>
                 </Border>
             </StackPanel>

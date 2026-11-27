@@ -7,7 +7,7 @@ appears at your cursor while you hold a trigger (default: **Mouse Button 4**). T
 for the app you are in.
 
 Dark terminal look with pixel headings, charcoal cards and a mint-green accent. A light theme is included.
-Every color can be changed (General page → **Colors**).
+The main colors can be changed (General page → **Colors**).
 The main window is one fixed portrait size (460 × 740) with its own title bar, tabs along the top
 (Macros, Pop-up, Triggers, General) and a status strip with **STOP ALL** and **PAUSE** at the bottom.
 The macro editor opens at the same size, right next to it.
@@ -84,7 +84,6 @@ dotnet publish src/MacroPop.App -c Release -r win-x64 --self-contained -p:Publis
 - **Pick position:** click and move steps have a button that reads the cursor position after 3 seconds.
 - Keyboard: `Ctrl+N` new macro (opens the editor), `Ctrl+D` duplicate, `Ctrl+F` search, `F5` test run,
   `Enter` edit, `Del` deletes the selected macro or step.
-- A **Getting started** card explains the basics; hide it with **{GOT IT}**, bring it back on the General page.
 - Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
 - Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
 - **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
@@ -143,8 +142,8 @@ are stored as `profiles`; macros outside folders belong to the `global` profile.
 
 ### Colors
 
-The **General** page has a **Colors** card with 15 colors: accent, text, gray text, icons, danger, window background,
-grid lines, cards, card headers, text boxes, borders, the pop-up background and the soft accent/danger backgrounds.
+The **General** page has a **Colors** card with the 7 colors that change the look most: accent, text, gray text,
+delete / rec (red), background, cards and the pop-up. Everything else follows the theme.
 
 - Click a swatch for the Windows color picker, or type `#RRGGBB` (`#RGB` works too). Every window and the pop-up
   change at once.
@@ -199,7 +198,10 @@ All of these can be changed on the **Triggers** page. MacroPop warns when you ch
 `%AppData%\MacroPop\` (or any folder with `MacroPop.exe --data <folder>`, for a portable setup)
 
 - `config.json`: settings, folders (`profiles`) and macros.
-- `backups\`: the previous config before each change (last 10 kept).
+- `backups\`: the previous config before each change (last 10 kept). If `config.json` is ever missing or broken,
+  the newest backup is loaded instead, so macros and settings are never lost.
+
+Every change saves on its own a moment after you make it, and again when the app exits or Windows shuts down.
 - `icons\`: image icons picked in the editor (stored by file name, so configs stay portable).
 
 ## Known limitations
