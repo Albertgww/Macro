@@ -189,8 +189,8 @@ public class MacroModelTests
 
         var entries = PopupMenuBuilder.Build(cfg, p, new[] { running.Id }, 8);
 
-        Assert.Equal(new[] { "Stop running", "pinned", "hot", "warm", "cold", "More…" }, entries.Select(e => e.Label));
-        Assert.DoesNotContain(entries, e => e.Kind is PopupEntryKind.New or PopupEntryKind.Mode);
+        Assert.Equal(new[] { "Stop running", "pinned", "hot", "warm", "cold", "New macro (record)", "More…" }, entries.Select(e => e.Label));
+        Assert.DoesNotContain(entries, e => e.Kind == PopupEntryKind.Mode);
         Assert.Equal(PopupEntryKind.Stop, entries[0].Kind);
         Assert.Equal(Enumerable.Range(1, entries.Count), entries.Select(e => e.Number));
     }
@@ -208,8 +208,9 @@ public class MacroModelTests
 
         Assert.Equal(5, entries.Count);
         Assert.Equal("build-only", entries[0].Label); // modes are gone: every macro shows
+        Assert.Equal(PopupEntryKind.New, entries[^2].Kind);
         Assert.Equal(PopupEntryKind.More, entries[^1].Kind);
-        Assert.DoesNotContain(entries, e => e.Kind is PopupEntryKind.New or PopupEntryKind.Mode);
+        Assert.DoesNotContain(entries, e => e.Kind == PopupEntryKind.Mode);
     }
 
     [Theory]

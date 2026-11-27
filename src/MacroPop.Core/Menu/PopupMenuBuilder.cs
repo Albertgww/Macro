@@ -23,13 +23,13 @@ public static class PopupMenuBuilder
 
     /// <summary>
     /// Sections in order: running macros ("Stop …"), pinned favorites, most used in this context,
-    /// then "More…". Never more than <paramref name="maxItems"/>.
+    /// "+ New macro", then "More…". Never more than <paramref name="maxItems"/>.
     /// </summary>
     public static List<PopupEntry> Build(AppConfig config, Profile profile, IReadOnlyCollection<string> runningIds, int maxItems)
     {
         maxItems = Math.Clamp(maxItems, MinItems, MaxItems);
         var entries = new List<PopupEntry>();
-        int budget = maxItems - 1; // More…
+        int budget = maxItems - 2; // + New, More…
 
         // Running macros come first, from any profile, so they can always be stopped.
         foreach (var id in runningIds)
@@ -60,6 +60,7 @@ public static class PopupMenuBuilder
             entries.Add(RunEntry(m, "used"));
         }
 
+        entries.Add(new PopupEntry(PopupEntryKind.New, "New macro (record)", "+", null, "new"));
         entries.Add(new PopupEntry(PopupEntryKind.More, "More…", "…", null, "more"));
 
         for (int i = 0; i < entries.Count; i++)
