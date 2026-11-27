@@ -42,6 +42,12 @@ public abstract class MacroStep
 
     public abstract string Describe();
 
+    /// <summary>The pause this step adds (wait time or move time), editable right in the steps list; null for other steps.</summary>
+    [JsonIgnore] public virtual int? DelayMs { get => null; set { } }
+    [JsonIgnore] public bool HasDelay => DelayMs.HasValue;
+    /// <summary>Text of the row in the steps list. Steps with a delay leave the time out: it has its own box.</summary>
+    [JsonIgnore] public virtual string RowText => Describe();
+
     /// <summary>Step fields are value types or strings, so a shallow copy is a full copy (paths copy their points).</summary>
     public virtual MacroStep Clone() => (MacroStep)MemberwiseClone();
 
@@ -148,6 +154,10 @@ public sealed class MousePathStep : MacroStep
         return $"MOVE     {DurationMs} ms{end}";
     }
 
+    public override int? DelayMs { get => DurationMs; set => DurationMs = Math.Max(0, value ?? 0); }
+    public override string RowText => Points.Count > 0
+        ? $"MOVE     to {Points[^1].X},{Points[^1].Y}{MouseClickStep.ModeSuffix(Mode)}" : "MOVE";
+
     public override MacroStep Clone()
     {
         var copy = (MousePathStep)MemberwiseClone();
@@ -213,6 +223,8 @@ public sealed class WaitStep : MacroStep
 
     public override string Kind => "Wait";
     public override string Describe() => $"WAIT     {Ms} ms";
+    public override int? DelayMs { get => Ms; set => Ms = Math.Max(0, value ?? 0); }
+    public override string RowText => "WAIT";
 }
 
 public sealed class WaitForKeyStep : MacroStep

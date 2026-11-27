@@ -288,7 +288,8 @@
                         </DockPanel>
                         <Border Margin="0,10,0,0" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Background="{DynamicResource Brush.Input}">
                             <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                                     Height="190" AlternationCount="100000" FontSize="12.5"
+                                     Height="260" PreviewKeyDown="StepList_PreviewKeyDown"
+                                     GotKeyboardFocus="StepList_GotKeyboardFocus" MouseLeftButtonUp="StepList_Clicked" AlternationCount="100000" FontSize="12.5"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.InputBindings>
                                     <KeyBinding Key="Delete" Command="{Binding DeleteStepCommand}" />
@@ -296,9 +297,16 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel>
-                                            <TextBlock Width="28" Foreground="{DynamicResource Brush.Dim}"
+                                            <TextBlock Width="28" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center"
                                                        Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource PlusOne}}" />
-                                            <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                        Visibility="{Binding HasDelay, Converter={StaticResource BoolToVis}}">
+                                                <TextBox Width="62" Padding="4,1" Margin="0" FontSize="12"
+                                                         Text="{Binding DelayMs, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Time in ms. Type a new time and press Enter." />
+                                                <TextBlock Text=" ms" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RowText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         </DockPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -312,12 +320,12 @@
                             <Button Content="DELETE" Style="{StaticResource Btn.Danger}" Command="{Binding DeleteStepCommand}"
                                     ToolTip="Delete the selected step (Del)" />
                         </WrapPanel>
-                        <Border Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="0,2,0,0">
+                        <Border x:Name="StepEditor" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="0,2,0,0">
                             <StackPanel>
-                                <TextBlock FontSize="10.5" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Accent}" Text="SELECTED STEP" />
+                                <TextBlock FontSize="10.5" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Accent}" Text="EDIT THE SELECTED STEP" />
                                 <ContentControl Content="{Binding SelectedStep}" Focusable="False" />
                                 <TextBlock FontSize="10.5" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Dim}" TextWrapping="Wrap"
-                                           Text="PICK A STEP TO EDIT IT.">
+                                           Text="CLICK A STEP TO EDIT IT. TIMES CAN BE CHANGED RIGHT IN THE LIST.">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />

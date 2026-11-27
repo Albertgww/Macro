@@ -106,7 +106,35 @@ public partial class MacroEditorWindow : Window
 
     private bool _closingForDelete;
 
-    private void OnStepsDisplayChanged() => StepList.Items.Refresh();
+    private void OnStepsDisplayChanged()
+    {
+        // Redrawing the rows would throw away a time box that is being typed in; it redraws once it loses focus.
+        if (Keyboard.FocusedElement is TextBox t && StepList.IsAncestorOf(t)) return;
+        StepList.Items.Refresh();
+    }
+
+    /// <summary>Enter in a row's time box applies the new time.</summary>
+    private void StepList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.OriginalSource is not TextBox t) return;
+        t.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        e.Handled = true;
+        StepList.Focus();
+        OnEdited(t);
+    }
+
+    /// <summary>Typing in a row's time box selects that row, so the step editor below shows it too.</summary>
+    private void StepList_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is TextBox { DataContext: MacroStep step }) _vm.SelectedStep = step;
+    }
+
+    /// <summary>Clicking a row scrolls the step editor into view so its fields are easy to find.</summary>
+    private void StepList_Clicked(object sender, MouseButtonEventArgs e)
+    {
+        if (StepList.SelectedItem is not null && e.OriginalSource is not TextBox)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => StepEditor.BringIntoView());
+    }
 
     private void OnEdited(object source)
     {
