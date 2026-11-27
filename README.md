@@ -5,6 +5,10 @@
 **Record keyboard and mouse macros on Windows and run them from a pop-up at your cursor.**
 Hold **Mouse Button 4** in any app, move onto a macro, let go. Free, offline, one file, nothing to install.
 
+<a href="docs/demo.mp4"><img src="docs/demo.gif" alt="Macro demo: pop-up, per-app folders, drawing and typing macros" width="760"></a>
+
+▶ [Watch the full 90-second demo](docs/demo.mp4): recording, the editor, sharing a folder, folding sections, stop all.
+
 ## Download
 
 **[⬇ Download MacroPop.exe from the latest release](../../releases/latest)** (Windows 10/11, 64-bit)
