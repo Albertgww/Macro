@@ -190,8 +190,7 @@ public sealed class AppController : IDisposable
             Hotkey.Parse(h.RecordToggle),
             Config.Macros.Select(m => (Key: Hotkey.Parse(m.Hotkey), m.Id, m.ProfileId))
                 .Where(x => x.Key.HasValue).Select(x => (x.Key!.Value, x.Id, x.ProfileId)).ToArray(),
-            Config.Profiles.Select(p => (Key: Hotkey.Parse(p.ModeHotkey), p.Id))
-                .Where(x => x.Key.HasValue).Select(x => (x.Key!.Value, x.Id)).ToArray());
+            Array.Empty<(Hotkey, string)>()); // modes were removed; old mode hotkeys do nothing
     }
 
     // ======================================================================= hook thread

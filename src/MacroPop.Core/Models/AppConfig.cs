@@ -52,6 +52,7 @@ public sealed class AppConfig
         foreach (var m in Macros)
         {
             m.Steps ??= new();
+            m.Steps = MousePathStep.Collapse(m.Steps);
             m.Tags ??= new();
             m.Playback ??= new();
             if (!ids.Contains(m.ProfileId)) m.ProfileId = Profile.GlobalId;

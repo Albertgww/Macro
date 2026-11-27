@@ -23,14 +23,13 @@ public static class PopupMenuBuilder
 
     /// <summary>
     /// Sections in order: running macros ("Stop …"), pinned favorites, most used in this context,
-    /// the mode switcher (if the profile has modes), "+ New macro", then "More…". Never more than <paramref name="maxItems"/>.
+    /// then "More…". Never more than <paramref name="maxItems"/>.
     /// </summary>
     public static List<PopupEntry> Build(AppConfig config, Profile profile, IReadOnlyCollection<string> runningIds, int maxItems)
     {
         maxItems = Math.Clamp(maxItems, MinItems, MaxItems);
         var entries = new List<PopupEntry>();
-        int reserved = 2 + (profile.Modes.Count > 0 ? 1 : 0); // + New, More… (+ mode switcher)
-        int budget = maxItems - reserved;
+        int budget = maxItems - 1; // More…
 
         // Running macros come first, from any profile, so they can always be stopped.
         foreach (var id in runningIds)
@@ -44,7 +43,6 @@ public static class PopupMenuBuilder
         var running = runningIds.ToHashSet();
         var visible = config.MacrosFor(profile)
             .Where(m => !running.Contains(m.Id))
-            .Where(m => string.IsNullOrEmpty(m.Mode) || string.Equals(m.Mode, profile.ActiveMode, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         foreach (var m in visible.Where(m => m.Pinned).OrderBy(m => m.Order))
@@ -62,10 +60,6 @@ public static class PopupMenuBuilder
             entries.Add(RunEntry(m, "used"));
         }
 
-        if (profile.Modes.Count > 0)
-            entries.Add(new PopupEntry(PopupEntryKind.Mode, "Mode: " + (profile.ActiveMode ?? profile.Modes[0]), "◆", null, "mode"));
-
-        entries.Add(new PopupEntry(PopupEntryKind.New, "New macro (record)", "+", null, "new"));
         entries.Add(new PopupEntry(PopupEntryKind.More, "More…", "…", null, "more"));
 
         for (int i = 0; i < entries.Count; i++)

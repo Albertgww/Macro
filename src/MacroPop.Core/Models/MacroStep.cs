@@ -28,6 +28,7 @@ public enum CoordinateMode
 [JsonDerivedType(typeof(TextStep), "text")]
 [JsonDerivedType(typeof(MouseClickStep), "click")]
 [JsonDerivedType(typeof(MouseMoveStep), "move")]
+[JsonDerivedType(typeof(MousePathStep), "path")]
 [JsonDerivedType(typeof(ScrollStep), "scroll")]
 [JsonDerivedType(typeof(WaitStep), "wait")]
 [JsonDerivedType(typeof(WaitForKeyStep), "waitKey")]
@@ -41,8 +42,8 @@ public abstract class MacroStep
 
     public abstract string Describe();
 
-    /// <summary>All step fields are value types or strings, so a shallow copy is a full copy.</summary>
-    public MacroStep Clone() => (MacroStep)MemberwiseClone();
+    /// <summary>Step fields are value types or strings, so a shallow copy is a full copy (paths copy their points).</summary>
+    public virtual MacroStep Clone() => (MacroStep)MemberwiseClone();
 
     public static IReadOnlyList<string> AllKinds { get; } =
         new[] { "Key", "Text", "Mouse Click", "Mouse Move", "Scroll", "Wait", "Wait for key", "Wait for pixel" };
@@ -117,6 +118,83 @@ public sealed class MouseMoveStep : MacroStep
 
     public override string Kind => "Mouse Move";
     public override string Describe() => $"MOVE     {X},{Y}{MouseClickStep.ModeSuffix(Mode)}";
+}
+
+/// <summary>One recorded cursor position of a <see cref="MousePathStep"/>, <see cref="T"/> ms after the path starts.</summary>
+public sealed class PathPoint
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int T { get; set; }
+}
+
+/// <summary>
+/// A recorded mouse movement between two actions, shown as one step. <see cref="DurationMs"/> is the whole
+/// delay between those actions; changing it plays the same path faster or slower.
+/// </summary>
+public sealed class MousePathStep : MacroStep
+{
+    public List<PathPoint> Points { get; set; } = new();
+    public CoordinateMode Mode { get; set; } = CoordinateMode.Absolute;
+    /// <summary>Length of the path as recorded. Point times are relative to this.</summary>
+    public int RecordedMs { get; set; }
+    /// <summary>How long the path takes at speed 1.</summary>
+    public int DurationMs { get; set; }
+
+    public override string Kind => "Mouse Path";
+    public override string Describe()
+    {
+        var end = Points.Count > 0 ? $" to {Points[^1].X},{Points[^1].Y}{MouseClickStep.ModeSuffix(Mode)}" : "";
+        return $"MOVE     {DurationMs} ms{end}";
+    }
+
+    public override MacroStep Clone()
+    {
+        var copy = (MousePathStep)MemberwiseClone();
+        copy.Points = Points.Select(p => new PathPoint { X = p.X, Y = p.Y, T = p.T }).ToList();
+        return copy;
+    }
+
+    /// <summary>When point <paramref name="i"/> plays, in ms from the start of the path at speed 1.</summary>
+    public double TimeOf(int i)
+    {
+        if (RecordedMs > 0) return Points[i].T * (double)DurationMs / RecordedMs;
+        return Points.Count == 0 ? 0 : DurationMs * (i + 1.0) / Points.Count;
+    }
+
+    /// <summary>
+    /// Replace every run of mouse moves and waits (with at least two moves, all in one coordinate mode)
+    /// by a single path step. Other steps are kept as they are. Returns the same list when nothing changed.
+    /// </summary>
+    public static List<MacroStep> Collapse(List<MacroStep> steps)
+    {
+        List<MacroStep>? result = null;
+        int i = 0;
+        while (i < steps.Count)
+        {
+            if (steps[i] is not (MouseMoveStep or WaitStep)) { result?.Add(steps[i]); i++; continue; }
+            int j = i;
+            while (j < steps.Count && steps[j] is MouseMoveStep or WaitStep) j++;
+            var moves = steps.Skip(i).Take(j - i).OfType<MouseMoveStep>().ToList();
+            if (moves.Count >= 2 && moves.All(m => m.Mode == moves[0].Mode))
+            {
+                result ??= steps.Take(i).ToList();
+                var path = new MousePathStep { Mode = moves[0].Mode };
+                long t = 0;
+                for (int k = i; k < j; k++)
+                {
+                    if (steps[k] is WaitStep w) t += Math.Max(0, w.Ms);
+                    else if (steps[k] is MouseMoveStep m) path.Points.Add(new PathPoint { X = m.X, Y = m.Y, T = (int)Math.Min(t, int.MaxValue) });
+                }
+                path.RecordedMs = path.DurationMs = (int)Math.Min(t, int.MaxValue);
+                result.Add(path);
+            }
+            else
+                result?.AddRange(steps.Skip(i).Take(j - i));
+            i = j;
+        }
+        return result ?? steps;
+    }
 }
 
 public sealed class ScrollStep : MacroStep

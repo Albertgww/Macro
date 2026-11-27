@@ -217,7 +217,7 @@
                                             <Button Style="{StaticResource RowChip}" Content="⇪" Click="Share_Click"
                                                     ToolTip="Share this folder with all its macros: save a file or copy as text" />
                                             <Button Style="{StaticResource RowChip}" Content="⚙" Tag="{DynamicResource Brush.Icon}"
-                                                    ToolTip="Folder settings: name, apps, pop-up on/off, modes (Enter also works)"
+                                                    ToolTip="Folder settings: name, apps, pop-up on/off (Enter also works)"
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                             <Button Style="{StaticResource HoverChip}" Content="✕" Tag="{DynamicResource Brush.Danger}"
@@ -237,7 +237,7 @@
                                                     Command="{Binding DataContext.NewMacroInFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                             <Button Style="{StaticResource RowChip}" Content="⚙" Tag="{DynamicResource Brush.Icon}"
-                                                    ToolTip="Settings for these macros: pop-up on/off, modes"
+                                                    ToolTip="Settings for these macros: pop-up on/off"
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                         </StackPanel>

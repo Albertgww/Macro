@@ -81,6 +81,7 @@ public sealed class Macro
         Steps.Sum(s => s switch
         {
             WaitStep w => w.Ms,
+            MousePathStep p => p.DurationMs,
             TextStep t => t.DelayPerCharMs * t.Text.Length,
             _ => 0,
         });

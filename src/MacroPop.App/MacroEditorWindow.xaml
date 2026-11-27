@@ -92,6 +92,19 @@
                 </StackPanel>
             </DataTemplate>
 
+            <DataTemplate DataType="{x:Type m:MousePathStep}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Txt.Label}" Text="TIME UNTIL THE NEXT STEP (MS)" />
+                    <TextBox Text="{Binding DurationMs, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                               Text="THE CURSOR FOLLOWS THE SAME PATH, FASTER OR SLOWER TO FIT THIS TIME." />
+                    <TextBlock FontSize="11" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Dim}">
+                        <Run Text="RECORDED:" /> <Run Text="{Binding RecordedMs, Mode=OneWay}" /><Run Text=" MS ·" />
+                        <Run Text="{Binding Points.Count, Mode=OneWay}" /><Run Text=" POINTS" />
+                    </TextBlock>
+                </StackPanel>
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type m:ScrollStep}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap" Text="DELTA (120 = 1 NOTCH UP, -120 = DOWN)" />
@@ -233,22 +246,11 @@
                                 </ComboBox>
                             </StackPanel>
                         </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource Txt.Label}" Text="DIRECT HOTKEY" />
-                                <c:HotkeyBox x:Name="MacroHotkey" Hotkey="{Binding SelectedMacro.Hotkey}"
-                                             ToolTip="Optional: runs this macro from anywhere" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource Txt.Label}" Text="MODE (EMPTY = ALL)" />
-                                <ComboBox ItemsSource="{Binding MacroModeOptions}" SelectedItem="{Binding SelectedMacro.Mode}" />
-                            </StackPanel>
-                        </Grid>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="DIRECT HOTKEY" />
+                            <c:HotkeyBox x:Name="MacroHotkey" Hotkey="{Binding SelectedMacro.Hotkey}"
+                                         ToolTip="Optional: runs this macro from anywhere" />
+                        </StackPanel>
                         <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Text="{Binding Warning, ElementName=MacroHotkey}"
                                    Visibility="{Binding Warning, ElementName=MacroHotkey, Converter={StaticResource TextToVis}}" />

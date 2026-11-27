@@ -120,6 +120,6 @@ public sealed class MacroRecorder
 
         _steps.Clear();
         _down.Clear();
-        return result;
+        return MousePathStep.Collapse(result);
     }
 }

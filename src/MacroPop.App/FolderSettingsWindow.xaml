@@ -189,33 +189,6 @@
                                    Text="HOTKEYS WORK EITHER WAY." />
                     </StackPanel>
                 </Border>
-
-                <!-- modes -->
-                <Border Style="{StaticResource Section}">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource HeadIcon}" Text="≡" />
-                            <TextBlock Style="{StaticResource HeadText}" Text="MODES (OPTIONAL)" />
-                        </StackPanel>
-                        <TextBlock FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
-                                   Text="MACROS WITH A MODE ONLY SHOW IN THAT MODE." />
-                        <TextBlock Style="{StaticResource Txt.Label}" Text="MODES (COMMA-SEPARATED)" />
-                        <TextBox Text="{Binding ModesText, UpdateSourceTrigger=LostFocus}" />
-                        <UniformGrid Columns="2">
-                            <StackPanel Margin="0,0,8,0">
-                                <TextBlock Style="{StaticResource Txt.Label}" Text="ACTIVE MODE" />
-                                <ComboBox ItemsSource="{Binding ModeOptions}" SelectedItem="{Binding ActiveMode}" />
-                            </StackPanel>
-                            <StackPanel Margin="8,0,0,0">
-                                <TextBlock Style="{StaticResource Txt.Label}" Text="SWITCH MODE HOTKEY" />
-                                <c:HotkeyBox x:Name="ModeHotkey" Hotkey="{Binding ModeHotkey}" />
-                            </StackPanel>
-                        </UniformGrid>
-                        <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Text="{Binding Warning, ElementName=ModeHotkey}"
-                                   Visibility="{Binding Warning, ElementName=ModeHotkey, Converter={StaticResource TextToVis}}" />
-                    </StackPanel>
-                </Border>
             </StackPanel>
         </ScrollViewer>
 

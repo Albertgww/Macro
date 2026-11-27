@@ -189,15 +189,14 @@ public class MacroModelTests
 
         var entries = PopupMenuBuilder.Build(cfg, p, new[] { running.Id }, 8);
 
-        Assert.Equal(new[] { "Stop running", "pinned", "hot", "warm", "cold", "New macro (record)", "More…" }, entries.Select(e => e.Label));
-        Assert.Equal(PopupEntryKind.New, entries[^2].Kind);
-        Assert.False(entries[^2].CanRecord); // the row itself records; no extra chip
+        Assert.Equal(new[] { "Stop running", "pinned", "hot", "warm", "cold", "More…" }, entries.Select(e => e.Label));
+        Assert.DoesNotContain(entries, e => e.Kind is PopupEntryKind.New or PopupEntryKind.Mode);
         Assert.Equal(PopupEntryKind.Stop, entries[0].Kind);
         Assert.Equal(Enumerable.Range(1, entries.Count), entries.Select(e => e.Number));
     }
 
     [Fact]
-    public void Menu_RespectsItemCountModesAndModeFilter()
+    public void Menu_RespectsItemCount_AndIgnoresOldModes()
     {
         var cfg = AppConfig.CreateDefault();
         var p = new Profile { Modes = { "Build", "Farm" }, ActiveMode = "Farm" };
@@ -208,10 +207,9 @@ public class MacroModelTests
         var entries = PopupMenuBuilder.Build(cfg, p, Array.Empty<string>(), 5);
 
         Assert.Equal(5, entries.Count);
-        Assert.Equal(PopupEntryKind.Mode, entries[^3].Kind);
-        Assert.Equal(PopupEntryKind.New, entries[^2].Kind);
+        Assert.Equal("build-only", entries[0].Label); // modes are gone: every macro shows
         Assert.Equal(PopupEntryKind.More, entries[^1].Kind);
-        Assert.DoesNotContain(entries, e => e.Label == "build-only");
+        Assert.DoesNotContain(entries, e => e.Kind is PopupEntryKind.New or PopupEntryKind.Mode);
     }
 
     [Theory]
@@ -271,10 +269,10 @@ public class MacroModelTests
         r.Add(InputEvent.Move(111, 211, 5));   // throttled
         r.Add(InputEvent.Move(120, 220, 20));
         var steps = r.Stop();
-        var moves = steps.OfType<MouseMoveStep>().ToList();
-        Assert.Equal(2, moves.Count);
-        Assert.Equal((10, 10), (moves[0].X, moves[0].Y));
-        Assert.Equal(CoordinateMode.RelativeToCursor, moves[1].Mode);
+        var path = Assert.IsType<MousePathStep>(Assert.Single(steps));
+        Assert.Equal(2, path.Points.Count);
+        Assert.Equal((10, 10), (path.Points[0].X, path.Points[0].Y));
+        Assert.Equal(CoordinateMode.RelativeToCursor, path.Mode);
     }
 
     // ---------------------------------------------------------------- playback engine (fake sink)

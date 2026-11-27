@@ -141,6 +141,21 @@ public sealed class PlaybackEngine
                 break;
             }
 
+            case MousePathStep p:
+            {
+                // Same path, timed to DurationMs; a stopwatch keeps long paths from drifting.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < p.Points.Count; i++)
+                {
+                    c.Token.ThrowIfCancellationRequested();
+                    Sleep(p.TimeOf(i) / c.Speed - clock.Elapsed.TotalMilliseconds, c.Token);
+                    var (x, y) = c.Resolve(p.Points[i].X, p.Points[i].Y, p.Mode);
+                    _sink.MoveTo(x, y);
+                }
+                Sleep(p.DurationMs / c.Speed - clock.Elapsed.TotalMilliseconds, c.Token);
+                break;
+            }
+
             case ScrollStep s:
                 _sink.Scroll(s.Delta, s.Horizontal);
                 break;
