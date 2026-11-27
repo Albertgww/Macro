@@ -25,6 +25,23 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Downloaded exe started from e.g. Downloads: offer to install (or update) it first.
+        if (Installer.ShouldOffer(e.Args))
+        {
+            var setup = new SetupWindow();
+            setup.ShowDialog();
+            if (setup.Result != SetupWindow.Choice.RunHere)
+            {
+                if (setup.Result == SetupWindow.Choice.Installed)
+                {
+                    try { Installer.StartInstalled(); }
+                    catch (Exception ex) { MessageBox.Show("Installed, but could not start it:\n\n" + ex.Message, "Macro"); }
+                }
+                Shutdown();
+                return;
+            }
+        }
+
         _singleInstance = new Mutex(true, @"Local\MacroPop.SingleInstance", out bool first);
         if (!first)
         {

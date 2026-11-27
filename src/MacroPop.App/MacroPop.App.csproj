@@ -8,8 +8,11 @@
     <AssemblyName>MacroPop</AssemblyName>
     <RootNamespace>MacroPop.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- exe / taskbar / Alt+Tab icon: the pixel-art planet -->
+    <!-- exe / taskbar / Alt+Tab icon: the pixel-art sun -->
     <ApplicationIcon>Assets\MacroPop.ico</ApplicationIcon>
+    <!-- Single-file publish: also pack WPF's native DLLs into the exe, so the downloaded exe runs on its own. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
 
   <ItemGroup>

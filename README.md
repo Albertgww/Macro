@@ -7,13 +7,16 @@ Hold **Mouse Button 4** in any app, move onto a macro, let go. Free, offline, on
 
 ## Download
 
-**[â¬‡ Download MacroPop.exe from the latest release](../../releases/latest)** (Windows 10/11, 64-bit)
+**[⬇ Download MacroPop.exe from the latest release](../../releases/latest)** (Windows 10/11, 64-bit)
 
 1. Open the [latest release](../../releases/latest) and download **MacroPop.exe**.
-2. Make the folder `%LOCALAPPDATA%\Programs\MacroPop` (paste it in the Explorer address bar) and move
-   **MacroPop.exe** into it.
-3. Run it. Nothing to install and no .NET needed: the file is self-contained.
-4. Windows SmartScreen may warn because the file is not code-signed. Click **More info â†’ Run anyway**.
+2. Run it. Windows SmartScreen may warn because the file is not code-signed: click **More info → Run anyway**.
+3. Click **INSTALL**. Macro copies itself to `%LOCALAPPDATA%\Programs\MacroPop`, adds a Start menu shortcut
+   (and a desktop shortcut if you leave it ticked) and starts. No admin rights and no .NET needed.
+   You can delete the downloaded file afterwards.
+
+To update, download the new **MacroPop.exe** and run it: the same window shows **UPDATE**. Your macros and
+settings stay. **Run without installing** starts it from where it is instead.
 
 It starts in the tray and turns on *Start with Windows* (turn it off on the General page).
 
@@ -25,8 +28,8 @@ input like every macro tool. The source code is all in this repository.
 
 1. Open your antivirus and restore MacroPop from its quarantine.
 2. Add the folder `%LOCALAPPDATA%\Programs\MacroPop` to its exceptions
-   (Malwarebytes: **Settings â†’ Allow List â†’ Add â†’ Allow a file or folder**;
-   Windows Security: **Virus & threat protection â†’ Manage settings â†’ Exclusions â†’ Add an exclusion â†’ Folder**).
+   (Malwarebytes: **Settings → Allow List → Add → Allow a file or folder**;
+   Windows Security: **Virus & threat protection → Manage settings → Exclusions → Add an exclusion → Folder**).
 3. Start MacroPop again.
 
 ## What it does
@@ -62,55 +65,55 @@ input like every macro tool. The source code is all in this repository.
    **General** page. The startup entry follows the exe, so start it once again after moving the exe.
    Portable runs (`--data <folder>`) never add a startup entry.
 2. In any app, **hold Mouse Button 4**. After 150 ms the pop-up opens at the cursor.
-3. Move onto an item and **release** to run it. Release elsewhere to cancel. Press **1â€“8** to run an item at once,
+3. Move onto an item and **release** to run it. Release elsewhere to cancel. Press **1–8** to run an item at once,
    **Esc** to close.
 4. A **quick tap** of the trigger passes through unchanged, so Mouse 4 still works as "Back" in your browser.
 
 ### Recording
 
 - Press **Ctrl+Alt+R** to start recording, do the actions, press **Ctrl+Alt+R** again. The new macro goes into the
-  folder of the app that was in front. Or use **{â— REC}** on the Macros page (the window minimizes).
+  folder of the app that was in front. Or use **{● REC}** on the Macros page (the window minimizes).
 - Options on the **Triggers** page: ignore mouse movement (off by default, so recordings keep mouse moves),
   absolute or relative coordinates.
 
 ### Library and editor
 
-- The **Macros** page is the library, in folders (see below): search, drag to reorder or move, â˜† to pin.
-- **âœŽ** on a row (or double-click, or Enter) opens the macro in the **editor window**. It has the same size as the
+- The **Macros** page is the library, in folders (see below): search, drag to reorder or move, ☆ to pin.
+- **✎** on a row (or double-click, or Enter) opens the macro in the **editor window**. It has the same size as the
   main window and opens just to its right (to its left when there is no room; centered when opened from the pop-up
   while the main window is hidden). It stays on top of other apps, so you can edit while you look at the app the macro
   is for. There is one editor; opening another macro switches it. It closes by itself when the macro is deleted.
-- Changes save as you type. **{âœ“ SAVE}** (or `Ctrl+S`) saves and closes the editor.
-- The editor's bottom bar also has test run, copy (duplicate), export and âœ• delete. Group and tags sit under
+- Changes save as you type. **{✓ SAVE}** (or `Ctrl+S`) saves and closes the editor.
+- The editor's bottom bar also has test run, copy (duplicate), export and ✕ delete. Group and tags sit under
   **GROUP + TAGS**; the step list is on top and the selected step's settings are under it.
 - **TEXT SIZE** on the General page makes the text bigger; the window keeps its size and the pages scroll.
 - Steps: Key (press/down/up), Text, Mouse Click, Mouse Move, Scroll, Wait, Wait for key, Wait for pixel color.
-  Insert, reorder (â–² â–¼), copy and delete steps. Edit delays and coordinates.
+  Insert, reorder (▲ ▼), copy and delete steps. Edit delays and coordinates.
 - **Quick add a shortcut:** click the box and press e.g. `Ctrl+Shift+S`; the matching key down/press/up steps are added.
 - **Pick position:** click and move steps have a button that reads the cursor position after 3 seconds.
 - Keyboard: `Ctrl+N` new macro (opens the editor), `Ctrl+D` duplicate, `Ctrl+F` search, `F5` test run,
   `Enter` edit, `Del` deletes the selected macro or step.
 - Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
 - Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
-- **{â–¶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
+- **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
 
 ### The pop-up
 
-Sections, in order: running macros (**Stop â€¦**), pinned favorites, most used in this app's folder, the mode
-switcher (if the folder has modes), **+ New macro (record)**, then **Moreâ€¦** (every macro, with a search box).
+Sections, in order: running macros (**Stop …**), pinned favorites, most used in this app's folder, the mode
+switcher (if the folder has modes), **+ New macro (record)**, then **More…** (every macro, with a search box).
 Picking **+ New macro** starts recording a new macro for the app in front; press the trigger again to stop. It fades out after 3 s without
 input, flips sides near screen edges, and flashes a short confirmation when a macro fires.
 
 **Play, edit, re-record or delete.** Every macro row has a name and three chips:
 
-- Release on the **name** (or press `1`â€“`8`) to **play** it.
-- Release on the **âœŽ** chip (or press `E` while hovering a row) to open it in the always-on-top **editor window**.
-- Release on the **â— REC** chip at the right (or press `Shift+1`â€“`8`) to **re-record** it. A red badge at the top of
+- Release on the **name** (or press `1`–`8`) to **play** it.
+- Release on the **✎** chip (or press `E` while hovering a row) to open it in the always-on-top **editor window**.
+- Release on the **● REC** chip at the right (or press `Shift+1`–`8`) to **re-record** it. A red badge at the top of
   the screen shows which macro is recording. Do the actions, then press the trigger again (or `Ctrl+Alt+R`) to stop.
   The new recording replaces that macro's steps; name, icon, hotkey and playback options stay. The old version is
   in the `backups` folder.
-- Release on the **âœ•** chip (or press `Del` while hovering a row) to **delete** it. A confirm box asks first;
-  Cancel has the focus, so Enter or Esc never deletes. In the main window, every library row has a âœ• button
+- Release on the **✕** chip (or press `Del` while hovering a row) to **delete** it. A confirm box asks first;
+  Cancel has the focus, so Enter or Esc never deletes. In the main window, every library row has a ✕ button
   (and `Del` deletes the selected macro), with the same confirm box. The editor window has a delete button too.
 - After a re-record the macro shows **UPDATED** in the pop-up and the library until you play it, and the editor shows
   when it was re-recorded.
@@ -134,15 +137,15 @@ are stored as `profiles`; macros outside folders belong to the `global` profile.
 
 - **{+ FOLDER}** makes a folder and opens its settings. Under **Running apps**, click **+ ADD** next to an app
   (or double-click it). A new folder takes the name of the first app you add. For an app that isn't running, type
-  its program name (`notepad`, `chrome.exe`). **â† BACK** (or Esc) returns to the library; changes are already saved.
-- **âš™** on a folder row opens the same window: name, apps, an optional window-title filter, pop-up on/off
+  its program name (`notepad`, `chrome.exe`). **← BACK** (or Esc) returns to the library; changes are already saved.
+- **⚙** on a folder row opens the same window: name, apps, an optional window-title filter, pop-up on/off
   for those apps, modes, export and delete.
-- **âœ•** on a folder row (shown on hover) deletes the folder after a confirm box. **Only the folder goes**: its macros
+- **✕** on a folder row (shown on hover) deletes the folder after a confirm box. **Only the folder goes**: its macros
   stay, outside any folder.
-- **+** on a folder row makes a new macro in that folder. **{+ NEW}** and **{â— REC}** use the selected folder.
+- **+** on a folder row makes a new macro in that folder. **{+ NEW}** and **{● REC}** use the selected folder.
 - Drag a macro onto another folder (or onto a macro in it) to move it there; drag it onto the "NOT IN A FOLDER" line
-  to take it out of its folder. â–¸ / â–¾ opens and closes a folder.
-- Row buttons are colored: green âœŽ edit and + new, yellow-green âš™ settings, red âœ• delete.
+  to take it out of its folder. ▸ / ▾ opens and closes a folder.
+- Row buttons are colored: green ✎ edit and + new, yellow-green ⚙ settings, red ✕ delete.
 - With a folder row selected, `Enter` opens its settings and `Del` deletes it.
 - Modes (e.g. `Building, Farming`) filter which macros show. Switch from the pop-up or with the folder's mode hotkey.
 
@@ -153,21 +156,21 @@ delete / rec (red), background, cards and the pop-up. Everything else follows th
 
 - Click a swatch for the Windows color picker, or type `#RRGGBB` (`#RGB` works too). Every window and the pop-up
   change at once.
-- **â†º** puts one color back to the theme's; **{RESET ALL}** puts them all back.
+- **↺** puts one color back to the theme's; **{RESET ALL}** puts them all back.
 - Custom colors sit on top of the chosen theme (dark or light) and are saved in `config.json` under
   `settings.general.colors`.
 
 ### Background picture
 
-**General â†’ Background â†’ {CHOOSE PICTURE}** puts a picture behind every window instead of the grid lines.
+**General → Background → {CHOOSE PICTURE}** puts a picture behind every window instead of the grid lines.
 It is fitted like a Stream Deck key image: it always fills the whole window, never stretched and with no empty bars;
-the edges that don't fit are cropped. **SIZE** (100â€“400 %) makes the picture bigger and **LEFT â†” RIGHT** / **TOP â†• BOTTOM** pick which part shows;
+the edges that don't fit are cropped. **SIZE** (100–400 %) makes the picture bigger and **LEFT ↔ RIGHT** / **TOP ↕ BOTTOM** pick which part shows;
 **RESET** goes back to filling the window, centered. **DIM** lays the background color over it so text stays readable.
 The picture is copied to `%AppData%\MacroPop\backgrounds\`; **{REMOVE}** brings the grid back.
 
 ### Import / export
 
-Share a macro or a whole folder with **â‡ª** on its row in the library: **Save as file to send** writes a
+Share a macro or a whole folder with **⇪** on its row in the library: **Save as file to send** writes a
 `.macropop.json` file, **Copy as text** copies the same thing to paste in a chat. A folder brings all of its macros.
 The receiver presses **IMPORT** (or drops the file on the window) or copies the text and presses **PASTE**.
 A shared folder arrives as a new folder. Import never overwrites; everything gets new ids.
@@ -181,12 +184,12 @@ See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` f
 | Stop all macros, release all keys | Hold the pop-up trigger for 6 seconds (or **STOP ALL**) |
 | Pass-through: pause/resume all hooks | `Ctrl+Alt+P` |
 | Record start/stop | `Ctrl+Alt+R` |
-| Run pop-up item | `1`â€“`8` while the pop-up is open |
+| Run pop-up item | `1`–`8` while the pop-up is open |
 | Edit / delete the hovered pop-up item | `E` / `Del` |
 | Close pop-up | `Esc` |
 
 All of these can be changed on the **Triggers** page. MacroPop warns when you choose a common shortcut
-(Ctrl+C, Alt+Tab, Win+â€¦).
+(Ctrl+C, Alt+Tab, Win+…).
 
 ## Safety
 
@@ -217,8 +220,8 @@ Every change saves on its own a moment after you make it, and again when the app
 
 - **Exclusive fullscreen** games may hide the pop-up. Use borderless-windowed mode.
 - Windows does not let a normal app send input to apps **running as administrator**. Run MacroPop as admin too if needed.
-- "Moreâ€¦" opens a normal window to accept typing; Windows can refuse to bring it to the front, it then flashes in the taskbar.
-- Text steps type one character at a time (about 12â€“15 ms each) using your keyboard layout's real keys;
+- "More…" opens a normal window to accept typing; Windows can refuse to bring it to the front, it then flashes in the taskbar.
+- Text steps type one character at a time (about 12–15 ms each) using your keyboard layout's real keys;
   characters the layout can't make with at most Shift (AltGr symbols, emoji) are sent as Unicode, which a few apps handle poorly.
 - Timing uses the normal Windows timer (about 15 ms resolution). Very short waits are not exact.
 - Wait for pixel reads the screen with GDI; some hardware-accelerated or protected windows return black.
@@ -232,7 +235,7 @@ src/
   MacroPop.Core      models, playback engine, trigger state machine, recorder, menu builder (no Windows deps)
   MacroPop.Storage   JSON config, backups, import/export
   MacroPop.Input     low-level hooks, SendInput wrapper, foreground window info
-  MacroPop.Overlay   pop-up, flash toast, "Moreâ€¦" window, pixel font + themes
+  MacroPop.Overlay   pop-up, flash toast, "More…" window, pixel font + themes
   MacroPop.App       WPF main window (MVVM), tray icon, controller that wires everything
 tests/
   MacroPop.Tests     xUnit: macro model, JSON, tap-vs-hold trigger logic, recorder, menu, playback
