@@ -1,0 +1,58 @@
+{
+  "format": "macropop",
+  "version": 1,
+  "profile": {
+    "name": "Sample · Notepad",
+    "processes": [ "notepad" ],
+    "popupEnabled": true,
+    "modes": [],
+    "id": "sample-notepad"
+  },
+  "macros": [
+    {
+      "name": "Email signature",
+      "icon": "✉",
+      "group": "Samples",
+      "tags": [ "sample", "text" ],
+      "pinned": true,
+      "order": 0,
+      "steps": [
+        { "type": "text", "text": "Best regards,\nYour Name\nyour@email.com\n+00 000 000 000" }
+      ]
+    },
+    {
+      "name": "Open app set",
+      "icon": "▣",
+      "group": "Samples",
+      "tags": [ "sample", "launch" ],
+      "order": 1,
+      "steps": [
+        { "type": "key", "key": "Win", "action": "down" },
+        { "type": "key", "key": "R", "action": "press" },
+        { "type": "key", "key": "Win", "action": "up" },
+        { "type": "wait", "ms": 400 },
+        { "type": "text", "text": "notepad" },
+        { "type": "key", "key": "Enter", "action": "press" },
+        { "type": "wait", "ms": 800 },
+        { "type": "key", "key": "Win", "action": "down" },
+        { "type": "key", "key": "R", "action": "press" },
+        { "type": "key", "key": "Win", "action": "up" },
+        { "type": "wait", "ms": 400 },
+        { "type": "text", "text": "calc" },
+        { "type": "key", "key": "Enter", "action": "press" }
+      ]
+    },
+    {
+      "name": "Click x10",
+      "icon": "↻",
+      "group": "Samples",
+      "tags": [ "sample", "mouse" ],
+      "order": 2,
+      "playback": { "speed": 1.0, "loopCount": 10, "loopUntilStopped": false, "repeatWhileHeld": false },
+      "steps": [
+        { "type": "click", "button": "left", "action": "click" },
+        { "type": "wait", "ms": 100 }
+      ]
+    }
+  ]
+}

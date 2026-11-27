@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dark terminal / pixel palette: near-black grid, charcoal cards, mint-green accent. -->
+    <Color x:Key="Color.Bg">#0E0E0E</Color>
+    <Color x:Key="Color.Accent">#A6F28C</Color>
+
+    <SolidColorBrush x:Key="Brush.Bg" Color="#0E0E0E" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="#191919" />
+    <SolidColorBrush x:Key="Brush.PanelHead" Color="#1F1F1F" />
+    <SolidColorBrush x:Key="Brush.Input" Color="#121212" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#2C2C2C" />
+    <SolidColorBrush x:Key="Brush.BorderHi" Color="#3E3E3E" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#D9D9D4" />
+    <SolidColorBrush x:Key="Brush.Dim" Color="#85857F" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="#A6F28C" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#1E2B1A" />
+    <SolidColorBrush x:Key="Brush.Icon" Color="#D3E77A" />
+    <SolidColorBrush x:Key="Brush.Danger" Color="#FF7A6B" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#2E1A17" />
+    <SolidColorBrush x:Key="Brush.Popup" Color="#151515" />
+    <SolidColorBrush x:Key="Brush.GridLine" Color="#1A1A1A" />
+
+    <!-- 32px pixel grid behind everything. -->
+    <DrawingBrush x:Key="Brush.Grid" TileMode="Tile" Viewport="0,0,32,32" ViewportUnits="Absolute"
+                  Viewbox="0,0,32,32" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#0E0E0E">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,32,32" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#1A1A1A">
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <RectangleGeometry Rect="0,0,32,1" />
+                            <RectangleGeometry Rect="0,0,1,32" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+</ResourceDictionary>

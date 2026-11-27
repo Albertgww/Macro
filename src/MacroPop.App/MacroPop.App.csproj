@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>MacroPop</AssemblyName>
+    <RootNamespace>MacroPop.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe / taskbar / Alt+Tab icon: the pixel-art planet -->
+    <ApplicationIcon>Assets\MacroPop.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\MacroPop.ico" />
+    <Resource Include="Assets\AppIcon.png" />
+  </ItemGroup>
+
+  <!-- WPF and WinForms share type names (Application, MessageBox...). WinForms is only used for the tray icon,
+       always fully qualified, so keep its namespaces out of the implicit global usings. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MacroPop.Core\MacroPop.Core.csproj" />
+    <ProjectReference Include="..\MacroPop.Storage\MacroPop.Storage.csproj" />
+    <ProjectReference Include="..\MacroPop.Input\MacroPop.Input.csproj" />
+    <ProjectReference Include="..\MacroPop.Overlay\MacroPop.Overlay.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\samples\*.macropop.json" Link="samples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

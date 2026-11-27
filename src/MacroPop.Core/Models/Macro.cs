@@ -1,0 +1,87 @@
+namespace MacroPop.Core.Models;
+
+public sealed class PlaybackOptions
+{
+    /// <summary>Playback speed multiplier. 2.0 = twice as fast (waits are halved).</summary>
+    public double Speed { get; set; } = 1.0;
+    /// <summary>How many times to run the steps. Ignored when <see cref="LoopUntilStopped"/> is set.</summary>
+    public int LoopCount { get; set; } = 1;
+    public bool LoopUntilStopped { get; set; }
+    /// <summary>Keep looping while the key that launched the macro is still held down.</summary>
+    public bool RepeatWhileHeld { get; set; }
+
+    public PlaybackOptions Clone() => (PlaybackOptions)MemberwiseClone();
+
+    public static double ClampSpeed(double s) => double.IsFinite(s) ? Math.Clamp(s, 0.1, 10.0) : 1.0;
+}
+
+public sealed class Macro
+{
+    public string Id { get; set; } = NewId();
+    public string Name { get; set; } = "New macro";
+    /// <summary>An emoji / short text, or a path to an image (relative paths resolve against the "icons" folder).</summary>
+    public string Icon { get; set; } = "▶";
+    public string ProfileId { get; set; } = Profile.GlobalId;
+    /// <summary>Null or empty = shown in every mode of the profile.</summary>
+    public string? Mode { get; set; }
+    public string Group { get; set; } = "";
+    public List<string> Tags { get; set; } = new();
+    public bool Pinned { get; set; }
+    public int Order { get; set; }
+    /// <summary>Optional direct hotkey, e.g. "Ctrl+Alt+1" or "F13".</summary>
+    public string? Hotkey { get; set; }
+    public PlaybackOptions Playback { get; set; } = new();
+    public List<MacroStep> Steps { get; set; } = new();
+    public int UsageCount { get; set; }
+    public DateTime? LastUsedUtc { get; set; }
+    /// <summary>When the steps were last replaced by a new recording.</summary>
+    public DateTime? UpdatedUtc { get; set; }
+
+    public static string NewId() => Guid.NewGuid().ToString("N");
+
+    /// <summary>Re-recorded and not played since: shown as "UPDATED" in the pop-up and the library.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool RecentlyUpdated => UpdatedUtc is { } u && (LastUsedUtc is null || LastUsedUtc < u);
+
+    /// <summary>Replace the steps with a fresh recording and mark the macro as updated.</summary>
+    public void ReplaceSteps(List<MacroStep> steps, DateTime nowUtc)
+    {
+        Steps = steps;
+        UpdatedUtc = nowUtc;
+    }
+
+    /// <summary>Comma-separated view of <see cref="Tags"/> for simple editing.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string TagsText
+    {
+        get => string.Join(", ", Tags);
+        set => Tags = (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                   .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public Macro Clone(bool newId)
+    {
+        var copy = (Macro)MemberwiseClone();
+        copy.Id = newId ? NewId() : Id;
+        copy.Tags = new List<string>(Tags);
+        copy.Playback = Playback.Clone();
+        copy.Steps = Steps.Select(s => s.Clone()).ToList();
+        if (newId)
+        {
+            copy.UsageCount = 0;
+            copy.LastUsedUtc = null;
+            copy.UpdatedUtc = null;
+            copy.Hotkey = null; // a duplicate must not steal the original's hotkey
+        }
+        return copy;
+    }
+
+    /// <summary>Rough playback duration of one loop at speed 1, ignoring wait-for steps.</summary>
+    public int EstimatedDurationMs() =>
+        Steps.Sum(s => s switch
+        {
+            WaitStep w => w.Ms,
+            TextStep t => t.DelayPerCharMs * t.Text.Length,
+            _ => 0,
+        });
+}

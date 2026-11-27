@@ -1,0 +1,51 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Data;
+
+namespace MacroPop.App.Controls;
+
+public sealed class PlusOneConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is int i ? (i + 1).ToString("00") : "";
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Non-empty string → Visible, else Collapsed.</summary>
+public sealed class TextToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is string s && s.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>true → "★", false → "☆".</summary>
+public sealed class PinGlyphConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is true ? "★" : "☆";
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Process name → "NOTEPAD.EXE".</summary>
+public sealed class AppLabelConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        ViewModels.FolderRow.AppLabel(value?.ToString() ?? "");
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Macro row indent: macros inside a folder are indented, macros in no folder (Global) are not.</summary>
+public sealed class FolderIndentConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value as string == Core.Models.Profile.GlobalId ? new System.Windows.Thickness(0) : new System.Windows.Thickness(16, 0, 0, 0);
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+public sealed class UpperConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        (value?.ToString() ?? "").ToUpperInvariant();
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}

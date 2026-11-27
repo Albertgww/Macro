@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+artifacts/
+TestResults/
+*.binlog
+
+# IDE / user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# MacroPop user data (normally lives in %AppData%\MacroPop, never in the repo)
+config.json
+config.json.tmp
+config.json.corrupt-*
+backups/
+icons/
+error.log
+*.portable/
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store

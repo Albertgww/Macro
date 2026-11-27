@@ -1,0 +1,237 @@
+<img src="docs/icon.png" alt="Macro icon" width="64">
+
+# Macro
+
+A Windows desktop macro app (the program file is `MacroPop.exe`). Record keyboard and mouse macros, then fire them from a small pop-up menu that
+appears at your cursor while you hold a trigger (default: **Mouse Button 4**). The pop-up shows the macros
+for the app you are in.
+
+Dark terminal look with pixel headings, charcoal cards and a mint-green accent. A light theme is included.
+Every color can be changed (General page → **Colors**).
+The main window is one fixed portrait size (460 × 740) with its own title bar, tabs along the top
+(Macros, Pop-up, Triggers, General) and a status strip with **STOP ALL** and **PAUSE** at the bottom.
+The macro editor opens at the same size, right next to it.
+
+<p>
+  <img src="docs/main-window.png" alt="Main window" width="300">
+  <img src="docs/editor.png" alt="Editor window" width="300">
+</p>
+
+![Pop-up at the cursor](docs/popup.png)
+
+## Download
+
+1. Open the [latest release](../../releases/latest) and download **MacroPop.exe** (Windows 10/11, 64-bit).
+2. Run it. Nothing to install and no .NET needed: the file is self-contained.
+3. Windows SmartScreen may warn because the file is not code-signed. Click **More info → Run anyway**.
+
+It starts in the tray and turns on *Start with Windows* (turn it off on the General page).
+
+## Offline and private
+
+- **No network.** MacroPop makes no network calls: no telemetry, no analytics, no update checks, no account.
+- **No data collected.** Everything stays in `%AppData%\MacroPop\` on your PC as readable JSON.
+- No API keys, tokens or credentials anywhere in the code or config.
+
+## Build
+
+Requirements: Windows 10/11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+
+```powershell
+dotnet build MacroPop.sln -c Release
+dotnet test
+dotnet run --project src/MacroPop.App
+```
+
+Self-contained single-file build:
+
+```powershell
+dotnet publish src/MacroPop.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+```
+
+## Usage
+
+1. Start MacroPop. A green **P** icon appears in the notification area. Three sample macros are added on first run.
+   MacroPop then **starts with Windows**, in the background (tray only, no window). Turn this off on the
+   **General** page. The startup entry follows the exe, so start it once again after moving the exe.
+   Portable runs (`--data <folder>`) never add a startup entry.
+2. In any app, **hold Mouse Button 4**. After 150 ms the pop-up opens at the cursor.
+3. Move onto an item and **release** to run it. Release elsewhere to cancel. Press **1–8** to run an item at once,
+   **Esc** to close.
+4. A **quick tap** of the trigger passes through unchanged, so Mouse 4 still works as "Back" in your browser.
+
+### Recording
+
+- Press **Ctrl+Alt+R** to start recording, do the actions, press **Ctrl+Alt+R** again. The new macro goes into the
+  folder of the app that was in front. Or use **{● REC}** on the Macros page (the window minimizes).
+- Options on the **Triggers** page: ignore mouse movement (off by default, so recordings keep mouse moves),
+  absolute or relative coordinates.
+
+### Library and editor
+
+- The **Macros** page is the library, in folders (see below): search, drag to reorder or move, ☆ to pin.
+- **✎** on a row (or double-click, or Enter) opens the macro in the **editor window**. It has the same size as the
+  main window and opens just to its right (to its left when there is no room; centered when opened from the pop-up
+  while the main window is hidden). It stays on top of other apps, so you can edit while you look at the app the macro
+  is for. There is one editor; opening another macro switches it. It closes by itself when the macro is deleted.
+- Changes save as you type. **{✓ SAVE}** (or `Ctrl+S`) saves and closes the editor.
+- The editor's bottom bar also has test run, copy (duplicate), export and ✕ delete. Group and tags sit under
+  **GROUP + TAGS**; the step list is on top and the selected step's settings are under it.
+- **TEXT SIZE** on the General page makes the text bigger; the window keeps its size and the pages scroll.
+- Steps: Key (press/down/up), Text, Mouse Click, Mouse Move, Scroll, Wait, Wait for key, Wait for pixel color.
+  Insert, reorder (▲ ▼), copy and delete steps. Edit delays and coordinates.
+- **Quick add a shortcut:** click the box and press e.g. `Ctrl+Shift+S`; the matching key down/press/up steps are added.
+- **Pick position:** click and move steps have a button that reads the cursor position after 3 seconds.
+- Keyboard: `Ctrl+N` new macro (opens the editor), `Ctrl+D` duplicate, `Ctrl+F` search, `F5` test run,
+  `Enter` edit, `Del` deletes the selected macro or step.
+- A **Getting started** card explains the basics; hide it with **{GOT IT}**, bring it back on the General page.
+- Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
+- Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
+- **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
+
+### The pop-up
+
+Sections, in order: running macros (**Stop …**), pinned favorites, most used in this app's folder, the mode
+switcher (if the folder has modes), **+ New macro (record)**, then **More…** (every macro, with a search box).
+Picking **+ New macro** starts recording a new macro for the app in front; press the trigger again to stop. It fades out after 3 s without
+input, flips sides near screen edges, and flashes a short confirmation when a macro fires.
+
+**Play, edit, re-record or delete.** Every macro row has a name and three chips:
+
+- Release on the **name** (or press `1`–`8`) to **play** it.
+- Release on the **✎** chip (or press `E` while hovering a row) to open it in the always-on-top **editor window**.
+- Release on the **● REC** chip at the right (or press `Shift+1`–`8`) to **re-record** it. A red badge at the top of
+  the screen shows which macro is recording. Do the actions, then press the trigger again (or `Ctrl+Alt+R`) to stop.
+  The new recording replaces that macro's steps; name, icon, hotkey and playback options stay. The old version is
+  in the `backups` folder.
+- Release on the **✕** chip (or press `Del` while hovering a row) to **delete** it. A confirm box asks first;
+  Cancel has the focus, so Enter or Esc never deletes. In the main window, every library row has a ✕ button
+  (and `Del` deletes the selected macro), with the same confirm box. The editor window has a delete button too.
+- After a re-record the macro shows **UPDATED** in the pop-up and the library until you play it, and the editor shows
+  when it was re-recorded.
+
+**Games that lock the mouse cursor.** Many games hide the cursor and hold it in place, so it can't reach the pop-up.
+MacroPop notices this (the cursor is hidden or clipped, or the mouse moves while the cursor stays put) and the pop-up
+shows its **own pointer** that moves with your mouse; hover and release use that pointer. The movement comes from the
+documented Raw Input API, read only while the pop-up is open; MacroPop does not block or change the game's input, so
+the game may still see the mouse move. Set the pointer speed on the **Pop-up** page.
+
+### Folders (which apps a macro shows up in)
+
+Only apps with a **taskbar button** count as the app you are in. A tray icon's menu, the taskbar or the desktop in
+front count as no app, so the macros outside any folder are used. The macros outside folders can't be renamed or given
+apps of their own.
+
+The library is sorted into **folders**. Each folder lists the apps it opens in; hold the trigger while one of those
+apps is in front and the pop-up shows that folder's macros. Macros **not in a folder** are listed under the folders,
+below a thin "NOT IN A FOLDER" line; they show in every app that has no folder of its own. (In `config.json` folders
+are stored as `profiles`; macros outside folders belong to the `global` profile.)
+
+- **{+ FOLDER}** makes a folder and opens its settings. Under **Running apps**, click **+ ADD** next to an app
+  (or double-click it). A new folder takes the name of the first app you add. For an app that isn't running, type
+  its program name (`notepad`, `chrome.exe`). **← BACK** (or Esc) returns to the library; changes are already saved.
+- **⚙** on a folder row opens the same window: name, apps, an optional window-title filter, pop-up on/off
+  for those apps, modes, export and delete.
+- **✕** on a folder row (shown on hover) deletes the folder after a confirm box. **Only the folder goes**: its macros
+  stay, outside any folder.
+- **+** on a folder row makes a new macro in that folder. **{+ NEW}** and **{● REC}** use the selected folder.
+- Drag a macro onto another folder (or onto a macro in it) to move it there; drag it onto the "NOT IN A FOLDER" line
+  to take it out of its folder. ▸ / ▾ opens and closes a folder.
+- Row buttons are colored: green ✎ edit and + new, yellow-green ⚙ settings, red ✕ delete.
+- With a folder row selected, `Enter` opens its settings and `Del` deletes it.
+- Modes (e.g. `Building, Farming`) filter which macros show. Switch from the pop-up or with the folder's mode hotkey.
+
+### Colors
+
+The **General** page has a **Colors** card with 15 colors: accent, text, gray text, icons, danger, window background,
+grid lines, cards, card headers, text boxes, borders, the pop-up background and the soft accent/danger backgrounds.
+
+- Click a swatch for the Windows color picker, or type `#RRGGBB` (`#RGB` works too). Every window and the pop-up
+  change at once.
+- **↺** puts one color back to the theme's; **{RESET ALL}** puts them all back.
+- Custom colors sit on top of the chosen theme (dark or light) and are saved in `config.json` under
+  `settings.general.colors`.
+
+### Background picture
+
+**General → Background → {CHOOSE PICTURE}** puts a picture behind every window instead of the grid lines.
+It is fitted like a Stream Deck key image: it always fills the whole window, never stretched and with no empty bars;
+the edges that don't fit are cropped. **SIZE** (100–400 %) makes the picture bigger and **LEFT ↔ RIGHT** / **TOP ↕ BOTTOM** pick which part shows;
+**RESET** goes back to filling the window, centered. **DIM** lays the background color over it so text stays readable.
+The picture is copied to `%AppData%\MacroPop\backgrounds\`; **{REMOVE}** brings the grid back.
+
+### Import / export
+
+Macros and whole folders export to `.macropop.json` files. Import never overwrites; everything gets new ids.
+See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` first in each step object.
+
+## Default hotkeys
+
+| Action | Default |
+| --- | --- |
+| Pop-up trigger (hold) | Mouse Button 4 (`XButton1`) |
+| Panic: stop all macros, release all keys | `Pause` |
+| Pass-through: pause/resume all hooks | `Ctrl+Alt+P` |
+| Record start/stop | `Ctrl+Alt+R` |
+| Run pop-up item | `1`–`8` while the pop-up is open |
+| Edit / delete the hovered pop-up item | `E` / `Del` |
+| Close pop-up | `Esc` |
+
+All of these can be changed on the **Triggers** page. MacroPop warns when you choose a common shortcut
+(Ctrl+C, Alt+Tab, Win+…).
+
+## Safety
+
+- **Panic key** (`Pause`) stops every macro and releases every key or button a macro holds.
+- **Hold the pop-up button for 6 seconds** to do the same: every macro stops and held keys are released. Letting go
+  afterwards does nothing.
+- The tray icon turns **red** while a macro runs or while recording, grey while hooks are paused.
+- On exit or crash MacroPop releases all held keys and buttons. Errors are written to `%AppData%\MacroPop\error.log`.
+- MacroPop uses only standard, documented Windows input APIs (`WH_KEYBOARD_LL`, `WH_MOUSE_LL`, `SendInput`, and
+  Raw Input to read mouse movement while the pop-up is open).
+  It does not hide simulated input, spoof devices or bypass anti-cheat.
+
+> **Games:** many online games forbid macros or automated input. Check each game's rules before using MacroPop
+> with it. You are responsible for how you use it.
+
+## Data files
+
+`%AppData%\MacroPop\` (or any folder with `MacroPop.exe --data <folder>`, for a portable setup)
+
+- `config.json`: settings, folders (`profiles`) and macros.
+- `backups\`: the previous config before each change (last 10 kept).
+- `icons\`: image icons picked in the editor (stored by file name, so configs stay portable).
+
+## Known limitations
+
+- **Exclusive fullscreen** games may hide the pop-up. Use borderless-windowed mode.
+- Windows does not let a normal app send input to apps **running as administrator**. Run MacroPop as admin too if needed.
+- "More…" opens a normal window to accept typing; Windows can refuse to bring it to the front, it then flashes in the taskbar.
+- Text steps type one character at a time (about 12–15 ms each) using your keyboard layout's real keys;
+  characters the layout can't make with at most Shift (AltGr symbols, emoji) are sent as Unicode, which a few apps handle poorly.
+- Timing uses the normal Windows timer (about 15 ms resolution). Very short waits are not exact.
+- Wait for pixel reads the screen with GDI; some hardware-accelerated or protected windows return black.
+- Repeat-while-held needs a direct hotkey; macros started from the pop-up run their loop count.
+- Mouse moves use absolute virtual-desktop coordinates; mixed-DPI multi-monitor setups may be off by a few pixels.
+
+## Project layout
+
+```
+src/
+  MacroPop.Core      models, playback engine, trigger state machine, recorder, menu builder (no Windows deps)
+  MacroPop.Storage   JSON config, backups, import/export
+  MacroPop.Input     low-level hooks, SendInput wrapper, foreground window info
+  MacroPop.Overlay   pop-up, flash toast, "More…" window, pixel font + themes
+  MacroPop.App       WPF main window (MVVM), tray icon, controller that wires everything
+tests/
+  MacroPop.Tests     xUnit: macro model, JSON, tap-vs-hold trigger logic, recorder, menu, playback
+samples/             example profile with 3 macros
+```
+
+Threads: the hook thread only decides whether to swallow an event and queues it; a worker thread runs the trigger
+state machine and recorder; macros play on their own background threads with cancellation tokens; all config edits
+happen on the UI thread.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

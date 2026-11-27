@@ -1,0 +1,7 @@
+<Application x:Class="MacroPop.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <!-- Theme dictionaries are loaded in code (ThemeManager) so dark/light can be switched at runtime. -->
+    <Application.Resources />
+</Application>
