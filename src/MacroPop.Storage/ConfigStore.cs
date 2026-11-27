@@ -108,7 +108,14 @@ public sealed class ConfigStore
 
     // ---------- import / export ----------
 
-    public static void Export(string path, IEnumerable<Macro> macros, Profile? profile = null)
+    public static void Export(string path, IEnumerable<Macro> macros, Profile? profile = null) =>
+        File.WriteAllText(path, ExportText(macros, profile));
+
+    /// <summary>
+    /// The share format as text (same as the file): macros, plus the folder when <paramref name="profile"/> is given.
+    /// Usage counts are left out.
+    /// </summary>
+    public static string ExportText(IEnumerable<Macro> macros, Profile? profile = null)
     {
         var bundle = new ExportBundle
         {
@@ -116,14 +123,20 @@ public sealed class ConfigStore
             Macros = macros.Select(m => m.Clone(newId: false)).ToList(),
         };
         foreach (var m in bundle.Macros) { m.UsageCount = 0; m.LastUsedUtc = null; }
-        File.WriteAllText(path, Json.Serialize(bundle));
+        return Json.Serialize(bundle);
     }
 
-    public static ExportBundle ReadBundle(string path)
+    public static ExportBundle ReadBundle(string path) => ParseBundle(File.ReadAllText(path));
+
+    /// <summary>Read shared text (a file's content or pasted text). Throws when it is not a MacroPop export.</summary>
+    public static ExportBundle ParseBundle(string text)
     {
-        var bundle = Json.Deserialize<ExportBundle>(File.ReadAllText(path));
-        if (!string.Equals(bundle.Format, ExportBundle.FormatName, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Not a MacroPop export file.");
+        ExportBundle? bundle;
+        try { bundle = Json.Deserialize<ExportBundle>(text.Trim()); }
+        catch (Exception e) when (e is System.Text.Json.JsonException or ArgumentException or NotSupportedException)
+        { throw new InvalidDataException("Not a MacroPop export.", e); }
+        if (bundle is null || !string.Equals(bundle.Format, ExportBundle.FormatName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Not a MacroPop export.");
         bundle.Macros ??= new();
         return bundle;
     }

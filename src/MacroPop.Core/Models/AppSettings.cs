@@ -35,6 +35,8 @@ public sealed class GeneralSettings
     public double BackgroundY { get; set; } = 0.5;
     /// <summary>Show the "getting started" card at the top of the main window.</summary>
     public bool ShowWelcome { get; set; } = true;
+    /// <summary>Titles of the main-window sections that are folded shut (▸). All sections start open.</summary>
+    public List<string> FoldedSections { get; set; } = new();
     /// <summary>Main window text size: "auto" (fits the window, stays readable) or a percentage like "115%".</summary>
     public string TextSize { get; set; } = "auto";
 }

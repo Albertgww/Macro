@@ -81,6 +81,7 @@ public sealed class MainViewModel : ObservableObject
         RecordCommand = new RelayCommand(ToggleRecord);
         ExportMacroCommand = new RelayCommand(ExportMacro, () => SelectedMacro is not null);
         ImportCommand = new RelayCommand(Import);
+        PasteImportCommand = new RelayCommand(PasteImport);
         AddStepCommand = new RelayCommand(AddStep, () => SelectedMacro is not null);
         DeleteStepCommand = new RelayCommand(DeleteStep, () => SelectedStep is not null);
         DuplicateStepCommand = new RelayCommand(DuplicateStep, () => SelectedStep is not null);
@@ -657,6 +658,42 @@ public sealed class MainViewModel : ObservableObject
         TryIo(() => ConfigStore.Export(dlg.FileName, Config.MacrosFor(p), p), "Exported " + Path.GetFileName(dlg.FileName));
     }
 
+    // ------------------------------------------------------------------ sharing (offline: a file or text you send yourself)
+
+    /// <summary>What a library row shares: one macro, or a folder with all of its macros.</summary>
+    private (string Name, string Text)? ShareContent(object? row) => row switch
+    {
+        Macro m => (m.Name, ConfigStore.ExportText(new[] { m })),
+        FolderRow f => (f.Profile.Name, ConfigStore.ExportText(Config.MacrosFor(f.Profile), f.Profile)),
+        _ => null,
+    };
+
+    /// <summary>Save a library row as a .macropop.json file to send to someone.</summary>
+    public void ShareToFile(object? row)
+    {
+        if (ShareContent(row) is not { } c) return;
+        var dlg = new SaveFileDialog { Filter = FileFilter, FileName = SafeFileName(c.Name) + ConfigStore.FileExtension };
+        if (dlg.ShowDialog() != true) return;
+        TryIo(() => File.WriteAllText(dlg.FileName, c.Text), "Saved " + Path.GetFileName(dlg.FileName) + " · send it, they press IMPORT");
+    }
+
+    /// <summary>Copy a library row as text; the receiver copies it and presses PASTE.</summary>
+    public void ShareAsText(object? row)
+    {
+        if (ShareContent(row) is not { } c) return;
+        TryIo(() => Clipboard.SetText(c.Text), "Copied " + c.Name + " · they copy it and press PASTE");
+    }
+
+    /// <summary>PASTE in the library: add macros or a folder from text on the clipboard.</summary>
+    private void PasteImport()
+    {
+        string text;
+        try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; }
+        catch (Exception) { text = ""; }
+        if (string.IsNullOrWhiteSpace(text)) { Controller.Flash("Nothing to paste · copy a shared macro first", danger: true); return; }
+        ImportBundle(() => ConfigStore.ParseBundle(text), "Pasted");
+    }
+
     private void Import()
     {
         var dlg = new OpenFileDialog { Filter = FileFilter };
@@ -666,16 +703,19 @@ public sealed class MainViewModel : ObservableObject
         ImportFile(dlg.FileName);
     }
 
-    public void ImportFile(string path)
+    public void ImportFile(string path) => ImportBundle(() => ConfigStore.ReadBundle(path), $"Imported {Path.GetFileName(path)}");
+
+    /// <summary>Add a shared bundle: a folder comes in as a new folder with all its macros.</summary>
+    private void ImportBundle(Func<ExportBundle> read, string success)
     {
         TryIo(() =>
         {
-            var bundle = ConfigStore.ReadBundle(path);
+            var bundle = read();
             var imported = ConfigStore.Import(Config, bundle, SelectedProfile?.Id ?? Profile.GlobalId);
             ReloadCollections();
             SelectedMacro = imported.FirstOrDefault() ?? SelectedMacro;
             Edited();
-        }, $"Imported {Path.GetFileName(path)}");
+        }, success);
     }
 
     private void LoadSamples()
@@ -715,6 +755,17 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public IReadOnlyList<string> TextSizeOptions => Core.Layout.TextFit.Options;
+
+    /// <summary>A main-window section (by its title) is folded shut. Saved.</summary>
+    public bool IsFolded(string section) => Settings.General.FoldedSections.Contains(section);
+
+    public void SetFolded(string section, bool folded)
+    {
+        var list = Settings.General.FoldedSections;
+        list.Remove(section);
+        if (folded) list.Add(section);
+        Edited();
+    }
 
     /// <summary>"auto" or a percentage; the main window re-fits when this changes.</summary>
     public string TextSize
@@ -906,6 +957,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand RecordCommand { get; }
     public ICommand ExportMacroCommand { get; }
     public ICommand ImportCommand { get; }
+    public ICommand PasteImportCommand { get; }
     public ICommand AddStepCommand { get; }
     public ICommand DeleteStepCommand { get; }
     public ICommand DuplicateStepCommand { get; }

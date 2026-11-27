@@ -12,7 +12,7 @@
         TextOptions.TextFormattingMode="Display"
         TextElement.FontFamily="{StaticResource Font.Mono}"
         TextElement.Foreground="{DynamicResource Brush.Text}"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="Window_Drop">
 
     <!-- One fixed portrait size (like a phone panel): own dark title bar, no resize border, no maximize.
          The macro editor opens at the same size to the right of this window. -->
@@ -127,15 +127,15 @@
         <Grid x:Name="ScaleRoot" HorizontalAlignment="Left" VerticalAlignment="Top">
 
             <!-- ===== MACROS: the library, in folders ===== -->
+            <!-- the library card is only as tall as its rows (up to the window), so the background shows below it -->
             <DockPanel x:Name="PageMacros">
-                <Border Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}" Tag="Fold" VerticalAlignment="Top">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top">
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▤" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="LIBRARY" />
                             </StackPanel>
-                            <WrapPanel Margin="0,8,0,8">
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,8">
                                 <Button Content="+ NEW" Command="{Binding NewMacroCommand}"
                                         ToolTip="New macro in the selected folder; the editor opens (Ctrl+N)" />
                                 <Button Command="{Binding RecordCommand}" Style="{StaticResource Btn.Danger}"
@@ -143,12 +143,13 @@
                                 <Button Content="+ FOLDER" Command="{Binding NewFolderCommand}"
                                         ToolTip="New folder: pick the apps its macros show up in" />
                                 <Button Content="IMPORT" Style="{StaticResource Btn.Dim}" Command="{Binding ImportCommand}"
-                                        ToolTip="Add macros or a folder from a .macropop.json file" />
+                                        ToolTip="Add shared macros or a folder from a .macropop.json file. You can also drop the file on this window." />
+                                <Button Content="PASTE" Style="{StaticResource Btn.Dim}" Command="{Binding PasteImportCommand}"
+                                        ToolTip="Add shared macros or a folder that someone copied as text (⇪ → Copy as text)" />
                             </WrapPanel>
-                            <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
                                      Tag="SEARCH…"
                                      ToolTip="Search name, group, tags, folder, hotkey" />
-                        </StackPanel>
                         <Grid>
                         <ListBox x:Name="MacroList" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
                                  AllowDrop="True" PreviewMouseLeftButtonDown="MacroList_PreviewMouseLeftButtonDown"
@@ -213,6 +214,8 @@
                                                     ToolTip="New macro in this folder"
                                                     Command="{Binding DataContext.NewMacroInFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource RowChip}" Content="⇪" Click="Share_Click"
+                                                    ToolTip="Share this folder with all its macros: save a file or copy as text" />
                                             <Button Style="{StaticResource RowChip}" Content="⚙" Tag="{DynamicResource Brush.Icon}"
                                                     ToolTip="Folder settings: name, apps, pop-up on/off, modes (Enter also works)"
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -269,6 +272,8 @@
                                                     Visibility="{Binding RecentlyUpdated, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="NEW REC" FontSize="9" Foreground="{DynamicResource Brush.Accent}" />
                                             </Border>
+                                            <Button Style="{StaticResource HoverChip}" Content="⇪" Click="Share_Click"
+                                                    ToolTip="Share this macro: save a file or copy as text" />
                                             <!-- edit: opens the editor to the right of this window -->
                                             <Button Style="{StaticResource RowChip}" Content="✎"
                                                     ToolTip="Edit this macro (double-click or Enter also work)"
@@ -306,19 +311,21 @@
             <!-- ===== POP-UP ===== -->
             <ScrollViewer x:Name="PagePopup" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,6,0">
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="?" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="How to use" />
                             </StackPanel>
+                            <StackPanel>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="1  " /><Run Text="Hold the pop-up button (Mouse 4, change it on Triggers)." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="2  " /><Run Text="Move onto a macro and let go to run it. Let go anywhere else to cancel." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="3  " /><Run Text="Pick a running macro again to stop it. Hold the button for 6 seconds to stop all." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="4  " /><Run Text="A quick tap still works as a normal click. In games, use borderless windowed." /></TextBlock>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◫" />
@@ -340,7 +347,7 @@
                             <ComboBox ItemsSource="{Binding PopupPositions}" SelectedItem="{Binding Settings.Popup.Position}" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◷" />
@@ -376,7 +383,7 @@
             <!-- ===== TRIGGERS ===== -->
             <ScrollViewer x:Name="PageTriggers" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,6,0">
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◆" />
@@ -402,21 +409,26 @@
                             </UniformGrid>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="!" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="GLOBAL HOTKEYS" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="PANIC (STOP ALL)" />
-                            <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.Panic}" AllowEmpty="False" />
+                            <!-- stop all = hold the pop-up button (set above) for 6 seconds; shown here, not editable -->
+                            <TextBlock Style="{StaticResource Lbl}" Text="STOP ALL" />
+                            <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Padding="8,6"
+                                    ToolTip="Hold the pop-up button for 6 seconds to stop every macro">
+                                <TextBlock Text="{Binding Hotkey, ElementName=TriggerBox, StringFormat='{}{0} 6 sec'}"
+                                           Foreground="{DynamicResource Brush.Accent}" />
+                            </Border>
                             <TextBlock Style="{StaticResource Lbl}" Text="PAUSE MACRO" />
                             <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.PassThroughToggle}" />
                             <TextBlock Style="{StaticResource Lbl}" Text="RECORD" />
                             <c:HotkeyBox Hotkey="{Binding Settings.Hotkeys.RecordToggle}" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="●" />
@@ -445,7 +457,7 @@
             <!-- ===== GENERAL ===== -->
             <ScrollViewer x:Name="PageGeneral" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,6,0">
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="≡" />
@@ -467,7 +479,7 @@
                         </StackPanel>
                     </Border>
                     <!-- background picture (replaces the grid lines) -->
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▨" />
@@ -504,7 +516,7 @@
                     </Border>
 
                     <!-- custom colors on top of the theme -->
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="RESET ALL" Style="{StaticResource Btn.Dim}"
@@ -565,7 +577,7 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▤" />
@@ -581,7 +593,7 @@
                             </WrapPanel>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Section}">
+                    <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />
@@ -603,7 +615,7 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="STOP ALL" Style="{StaticResource Btn.Danger}" Command="{Binding StopAllCommand}"
-                            ToolTip="Stop every running macro and release held keys (same as the panic key, or holding the pop-up button for 6 seconds)" />
+                            ToolTip="Stop every running macro and release held keys (same as holding the pop-up button for 6 seconds)" />
                     <Button Content="PAUSE" Style="{StaticResource Btn.Dim}" Command="{Binding PassThroughCommand}"
                             ToolTip="Turn Macro off / on for a moment: the trigger and hotkeys then do nothing" />
                 </StackPanel>
