@@ -279,8 +279,6 @@
                         </Grid>
                         <TextBlock Style="{StaticResource Txt.Label}" Text="HOTKEY (STARTS THIS MACRO FROM ANYWHERE)" />
                         <DockPanel>
-                            <CheckBox DockPanel.Dock="Right" Content="PINNED" Margin="10,0,0,0" VerticalAlignment="Center"
-                                      IsChecked="{Binding SelectedMacro.Pinned}" ToolTip="Show it at the top of the pop-up" />
                             <c:HotkeyBox x:Name="MacroHotkey" Hotkey="{Binding SelectedMacro.Hotkey}"
                                          ToolTip="Optional: runs this macro from anywhere" />
                         </DockPanel>

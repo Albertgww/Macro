@@ -45,14 +45,7 @@ public static class PopupMenuBuilder
             .Where(m => !running.Contains(m.Id))
             .ToList();
 
-        foreach (var m in visible.Where(m => m.Pinned).OrderBy(m => m.Order))
-        {
-            if (entries.Count >= budget) break;
-            entries.Add(RunEntry(m, "pinned"));
-        }
-
-        foreach (var m in visible.Where(m => !m.Pinned)
-                                 .OrderByDescending(m => m.UsageCount)
+        foreach (var m in visible.OrderByDescending(m => m.UsageCount)
                                  .ThenByDescending(m => m.LastUsedUtc ?? DateTime.MinValue)
                                  .ThenBy(m => m.Order))
         {

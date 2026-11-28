@@ -12,7 +12,6 @@ public static class SampleData
             Name = "Email signature",
             Icon = "✉",
             ProfileId = profileId,
-            Pinned = true,
             Order = 0,
             Tags = { "sample", "text" },
             Group = "Samples",

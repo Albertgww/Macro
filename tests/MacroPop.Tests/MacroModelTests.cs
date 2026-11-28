@@ -174,22 +174,21 @@ public class MacroModelTests
     }
 
     [Fact]
-    public void Menu_OrdersRunningPinnedMostUsedThenMore()
+    public void Menu_OrdersRunningMostUsedThenMore()
     {
         var cfg = AppConfig.CreateDefault();
         var p = cfg.GlobalProfile;
         Macro M(string name, int uses = 0, bool pinned = false, int order = 0) =>
             new() { Name = name, UsageCount = uses, Pinned = pinned, Order = order };
         var running = M("running");
-        var pinned = M("pinned", pinned: true);
         var hot = M("hot", uses: 50);
         var warm = M("warm", uses: 5);
         var cold = M("cold");
-        cfg.Macros.AddRange(new[] { cold, warm, hot, pinned, running });
+        cfg.Macros.AddRange(new[] { cold, warm, hot, running });
 
         var entries = PopupMenuBuilder.Build(cfg, p, new[] { running.Id }, 8);
 
-        Assert.Equal(new[] { "Stop running", "pinned", "hot", "warm", "cold", "New macro (record)", "More…" }, entries.Select(e => e.Label));
+        Assert.Equal(new[] { "Stop running", "hot", "warm", "cold", "New macro (record)", "More…" }, entries.Select(e => e.Label));
         Assert.DoesNotContain(entries, e => e.Kind == PopupEntryKind.Mode);
         Assert.Equal(PopupEntryKind.Stop, entries[0].Kind);
         Assert.Equal(Enumerable.Range(1, entries.Count), entries.Select(e => e.Number));

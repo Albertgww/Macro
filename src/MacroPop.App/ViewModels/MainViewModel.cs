@@ -75,7 +75,6 @@ public sealed class MainViewModel : ObservableObject
         Profiles.CollectionChanged += (_, _) => RebuildLibrary();
         controller.EditRequested += m => Edit(m);
         DuplicateMacroCommand = new RelayCommand(DuplicateMacro, () => SelectedMacro is not null);
-        TogglePinCommand = new RelayCommand(p => TogglePin(p as Macro ?? SelectedMacro));
         TestRunCommand = new RelayCommand(() => { if (SelectedMacro is { } m) { Controller.SaveNow(); Controller.RunDelayed(m.Id, 3000); Controller.Flash("Running in 3 s · switch window"); } },
             () => SelectedMacro is not null);
         RecordCommand = new RelayCommand(ToggleRecord);
@@ -592,7 +591,6 @@ public sealed class MainViewModel : ObservableObject
         if (SelectedMacro is not { } m) return;
         var copy = m.Clone(newId: true);
         copy.Name = m.Name + " copy";
-        copy.Pinned = false;
         copy.Order = m.Order;
         // Insert right after the original.
         foreach (var x in Config.Macros.Where(x => x.Order > m.Order)) x.Order++;
@@ -601,15 +599,6 @@ public sealed class MainViewModel : ObservableObject
         Macros.Add(copy);
         RefreshLibrary();
         SelectedMacro = copy;
-        Edited();
-    }
-
-    private void TogglePin(Macro? m)
-    {
-        if (m is null) return;
-        m.Pinned = !m.Pinned;
-        RefreshLibrary();
-        RebindMacro();
         Edited();
     }
 
@@ -1114,7 +1103,6 @@ public sealed class MainViewModel : ObservableObject
     public ICommand DeleteMacroCommand { get; }
     public ICommand EditMacroCommand { get; }
     public ICommand DuplicateMacroCommand { get; }
-    public ICommand TogglePinCommand { get; }
     public ICommand TestRunCommand { get; }
     public ICommand RecordCommand { get; }
     public ICommand ExportMacroCommand { get; }

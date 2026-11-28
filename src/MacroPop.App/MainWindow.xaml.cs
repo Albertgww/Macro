@@ -130,16 +130,7 @@ public partial class MainWindow : Window
             if ((string)item.Tag == tag) { NavList.SelectedItem = item; break; }
     }
 
-    // ------------------------------------------------------------------ macro list: pin + drag-to-reorder
-
-    private void Pin_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is Macro m)
-        {
-            _vm.TogglePinCommand.Execute(m);
-            e.Handled = true;
-        }
-    }
+    // ------------------------------------------------------------------ macro list: drag-to-reorder
 
     /// <summary>⇪ on a library row: share it as a file or as text (a folder brings all of its macros).</summary>
     private void Share_Click(object sender, RoutedEventArgs e)

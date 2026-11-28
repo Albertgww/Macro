@@ -82,7 +82,7 @@ input like every macro tool. The source code is all in this repository.
 
 ### Library and editor
 
-- The **Macros** page is the library, in folders (see below): search, drag to reorder or move, ☆ to pin.
+- The **Macros** page is the library, in folders (see below): drag to reorder or move.
 - **✎** on a row (or double-click, or Enter) opens the macro in the **editor window**. It has the same size as the
   main window and opens just to its right (to its left when there is no room; centered when opened from the pop-up
   while the main window is hidden). It stays on top of other apps, so you can edit while you look at the app the macro
@@ -103,7 +103,7 @@ input like every macro tool. The source code is all in this repository.
 
 ### The pop-up
 
-Sections, in order: running macros (**Stop …**), pinned favorites, most used in this app's folder, the mode
+Sections, in order: running macros (**Stop …**), most used in this app's folder, the mode
 switcher (if the folder has modes), **+ New macro (record)**, then **More…** (every macro, with a search box).
 Picking **+ New macro** starts recording a new macro for the app in front; press the trigger again to stop. It fades out after 3 s without
 input, flips sides near screen edges, and flashes a short confirmation when a macro fires.

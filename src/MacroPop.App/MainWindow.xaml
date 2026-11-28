@@ -262,7 +262,7 @@
                                     <Grid Margin="{Binding ListDepth, Converter={StaticResource DepthIndent}}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="0" />
                                             <ColumnDefinition Width="32" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -271,21 +271,6 @@
                                                 Visibility="{Binding PartsArrow, Converter={StaticResource TextToVis}}"
                                                 MouseLeftButtonDown="Parts_MouseLeftButtonDown">
                                             <theme:PixelText Text="{Binding PartsArrow}" PixelSize="2" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Left" />
-                                        </Border>
-                                        <Border Grid.Column="1" Background="Transparent" Cursor="Hand" VerticalAlignment="Center"
-                                                ToolTip="Pin to the top of the pop-up" MouseLeftButtonDown="Pin_MouseLeftButtonDown">
-                                            <theme:PixelText Text="{Binding Pinned, Converter={StaticResource PinGlyph}}" PixelSize="2" HorizontalAlignment="Left">
-                                                <theme:PixelText.Style>
-                                                    <Style TargetType="theme:PixelText">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Pinned}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </theme:PixelText.Style>
-                                            </theme:PixelText>
                                         </Border>
                                         <ov:IconView Grid.Column="2" Icon="{Binding Icon}" Size="18" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="3">

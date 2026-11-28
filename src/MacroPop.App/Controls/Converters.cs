@@ -19,14 +19,6 @@ public sealed class TextToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>true → "★", false → "☆".</summary>
-public sealed class PinGlyphConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true ? "★" : "☆";
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
-}
-
 /// <summary>Process name → "NOTEPAD.EXE".</summary>
 public sealed class AppLabelConverter : IValueConverter
 {

@@ -26,6 +26,7 @@ public sealed class Macro
     public string? Mode { get; set; }
     public string Group { get; set; } = "";
     public List<string> Tags { get; set; } = new();
+    /// <summary>No longer used (pinning was removed); kept so older files still load.</summary>
     public bool Pinned { get; set; }
     public int Order { get; set; }
     /// <summary>Optional direct hotkey, e.g. "Ctrl+Alt+1" or "F13".</summary>

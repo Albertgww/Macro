@@ -8,7 +8,6 @@
     <c:DepthIndentConverter x:Key="DepthIndent" />
     <c:ColorTextToBrushConverter x:Key="ColorBrush" />
     <c:TextToVisibilityConverter x:Key="TextToVis" />
-    <c:PinGlyphConverter x:Key="PinGlyph" />
     <c:UpperConverter x:Key="Upper" />
     <c:AppLabelConverter x:Key="AppLabel" />
     <c:FolderIndentConverter x:Key="FolderIndent" />
