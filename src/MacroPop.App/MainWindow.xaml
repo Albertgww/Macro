@@ -148,7 +148,7 @@
                                         ToolTip="Add shared macros or a folder that someone copied as text (⇪ → Copy as text)" />
                             </WrapPanel>
                         <Grid>
-                        <ListBox x:Name="MacroList" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
+                        <ListBox x:Name="MacroList" TextOptions.TextRenderingMode="Grayscale" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
                                  AllowDrop="True" PreviewMouseLeftButtonDown="MacroList_PreviewMouseLeftButtonDown"
                                  PreviewMouseMove="MacroList_PreviewMouseMove" Drop="MacroList_Drop"
                                  MouseDoubleClick="MacroList_MouseDoubleClick"
@@ -175,22 +175,23 @@
                                 <DataTemplate DataType="{x:Type vm:FolderRow}">
                                     <Grid Margin="0,4,0,2">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="18" />
                                             <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="30" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Arrow}" Cursor="Hand" FontSize="13" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource Brush.Text}" ToolTip="Open / close this folder"
-                                                   MouseLeftButtonDown="FolderToggle_MouseLeftButtonDown" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontSize="15" VerticalAlignment="Center"
+                                        <Border Background="Transparent" Cursor="Hand" VerticalAlignment="Center" ToolTip="Open / close this folder"
+                                                MouseLeftButtonDown="FolderToggle_MouseLeftButtonDown">
+                                            <theme:PixelText Text="{Binding Arrow}" PixelSize="2" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Left" />
+                                        </Border>
+                                        <theme:PixelText Grid.Column="1" Text="{Binding Glyph}" PixelSize="2" VerticalAlignment="Center" HorizontalAlignment="Left"
                                                    Foreground="{DynamicResource Brush.Icon}" />
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
+                                            <TextBlock FontSize="16.25" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Title, Mode=OneWay}" />
-                                                <Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource Brush.Dim}" FontSize="13" />
+                                                <Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource Brush.Dim}" FontSize="16.25" />
                                             </TextBlock>
-                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" Text="{Binding AppsText}">
+                                            <TextBlock FontSize="16.25" TextTrimming="CharacterEllipsis" Text="{Binding AppsText}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
@@ -207,20 +208,28 @@
                                             </TextBlock>
                                         </StackPanel>
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Style="{StaticResource RowChip}" Content="+"
+                                            <Button Style="{StaticResource RowChip}"
                                                     ToolTip="New macro in this folder"
                                                     Command="{Binding DataContext.NewMacroInFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Style="{StaticResource RowChip}" Content="⇪" Click="Share_Click"
-                                                    ToolTip="Share this folder with all its macros: save a file or copy as text" />
-                                            <Button Style="{StaticResource RowChip}" Content="⚙" Tag="{DynamicResource Brush.Icon}"
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="+" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button Style="{StaticResource RowChip}" Click="Share_Click"
+                                                    ToolTip="Share this folder with all its macros: save a file or copy as text">
+                                                <theme:PixelText Text="⇪" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button Style="{StaticResource RowChip}" Tag="{DynamicResource Brush.Icon}"
                                                     ToolTip="Folder settings: name, apps, pop-up on/off (Enter also works)"
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Style="{StaticResource HoverChip}" Content="✕" Tag="{DynamicResource Brush.Danger}"
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="⋯" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button Style="{StaticResource HoverChip}" Tag="{DynamicResource Brush.Danger}"
                                                     ToolTip="Delete this folder (asks first). Its macros stay, outside any folder."
                                                     Command="{Binding DataContext.DeleteFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="✕" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
@@ -229,16 +238,20 @@
                                 <DataTemplate DataType="{x:Type vm:LooseRow}">
                                     <DockPanel Margin="0,10,0,2" ToolTip="These macros show in every app that has no folder of its own. Drag a macro here to take it out of its folder.">
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Style="{StaticResource RowChip}" Content="+"
+                                            <Button Style="{StaticResource RowChip}"
                                                     ToolTip="New macro outside any folder"
                                                     Command="{Binding DataContext.NewMacroInFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Style="{StaticResource RowChip}" Content="⚙" Tag="{DynamicResource Brush.Icon}"
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="+" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button Style="{StaticResource RowChip}" Tag="{DynamicResource Brush.Icon}"
                                                     ToolTip="Settings for these macros: pop-up on/off"
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="⋯" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Text}" FontSize="16.25" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center" />
                                         <Rectangle Height="1" Margin="10,0,4,0" VerticalAlignment="Center" Fill="{DynamicResource Brush.Border}" />
                                     </DockPanel>
                                 </DataTemplate>
@@ -249,22 +262,35 @@
                                     <Grid Margin="{Binding ListDepth, Converter={StaticResource DepthIndent}}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="22" />
-                                            <ColumnDefinition Width="26" />
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="32" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding PartsArrow}" Cursor="Hand" FontSize="13" Width="16" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource Brush.Text}" ToolTip="Show / hide the macros this one runs"
-                                                   Visibility="{Binding PartsArrow, Converter={StaticResource TextToVis}}"
-                                                   MouseLeftButtonDown="Parts_MouseLeftButtonDown" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Pinned, Converter={StaticResource PinGlyph}}" Cursor="Hand" FontSize="13"
-                                                   Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
-                                                   ToolTip="Pin to the top of the pop-up" MouseLeftButtonDown="Pin_MouseLeftButtonDown" />
-                                        <ov:IconView Grid.Column="2" Icon="{Binding Icon}" Size="16" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                        <Border Background="Transparent" Cursor="Hand" Width="22" VerticalAlignment="Center" ToolTip="Show / hide the macros this one runs"
+                                                Visibility="{Binding PartsArrow, Converter={StaticResource TextToVis}}"
+                                                MouseLeftButtonDown="Parts_MouseLeftButtonDown">
+                                            <theme:PixelText Text="{Binding PartsArrow}" PixelSize="2" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Left" />
+                                        </Border>
+                                        <Border Grid.Column="1" Background="Transparent" Cursor="Hand" VerticalAlignment="Center"
+                                                ToolTip="Pin to the top of the pop-up" MouseLeftButtonDown="Pin_MouseLeftButtonDown">
+                                            <theme:PixelText Text="{Binding Pinned, Converter={StaticResource PinGlyph}}" PixelSize="2" HorizontalAlignment="Left">
+                                                <theme:PixelText.Style>
+                                                    <Style TargetType="theme:PixelText">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Pinned}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </theme:PixelText.Style>
+                                            </theme:PixelText>
+                                        </Border>
+                                        <ov:IconView Grid.Column="2" Icon="{Binding Icon}" Size="18" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="3">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13" />
-                                            <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="16.25" />
+                                            <TextBlock FontSize="16.25" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Steps.Count, Mode=OneWay, StringFormat='{}{0} STEPS'}" />
                                                 <Run Text="{Binding Hotkey, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" />
                                             </TextBlock>
@@ -273,20 +299,26 @@
                                             <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Accent}" Padding="3,0" Margin="4,0,0,0"
                                                     ToolTip="Re-recorded and not played since"
                                                     Visibility="{Binding RecentlyUpdated, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="NEW REC" FontSize="13" Foreground="{DynamicResource Brush.Accent}" />
+                                                <TextBlock Text="NEW REC" FontSize="16.25" Foreground="{DynamicResource Brush.Accent}" />
                                             </Border>
-                                            <Button Style="{StaticResource HoverChip}" Content="⇪" Click="Share_Click"
-                                                    ToolTip="Share this macro: save a file or copy as text" />
+                                            <Button Style="{StaticResource HoverChip}" Click="Share_Click"
+                                                    ToolTip="Share this macro: save a file or copy as text">
+                                                <theme:PixelText Text="⇪" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
                                             <!-- edit: opens the editor to the right of this window -->
-                                            <Button Style="{StaticResource RowChip}" Content="✎"
+                                            <Button Style="{StaticResource RowChip}"
                                                     ToolTip="Edit this macro (double-click or Enter also work)"
                                                     Command="{Binding DataContext.EditMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="✎" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
                                             <!-- delete (asks first) -->
-                                            <Button Style="{StaticResource HoverChip}" Content="✕" Tag="{DynamicResource Brush.Danger}"
+                                            <Button Style="{StaticResource HoverChip}" Tag="{DynamicResource Brush.Danger}"
                                                     ToolTip="Delete this macro (asks first)"
                                                     Command="{Binding DataContext.DeleteMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
+                                                    CommandParameter="{Binding}">
+                                                <theme:PixelText Text="✕" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
                                     </Grid>
