@@ -452,7 +452,8 @@ public sealed class MainViewModel : ObservableObject
     public RuleViewModel? AddRule(int rgb)
     {
         if (SelectedMacro is not { } m) return null;
-        var p = System.Windows.Forms.Cursor.Position;
+        var cur = System.Windows.Forms.Cursor.Position;
+        var p = ScreenScaleOf(m).Invert(cur.X, cur.Y);
         int n = 1;
         while (m.Rules.Any(r => r.Name == $"Variable {n}")) n++;
         var rule = new MacroRule
@@ -656,7 +657,8 @@ public sealed class MainViewModel : ObservableObject
         if (step is MouseMoveStep or WaitForPixelStep)
         {
             // Pre-fill with the current cursor position; handy for coordinates.
-            var p = System.Windows.Forms.Cursor.Position;
+            var cur = System.Windows.Forms.Cursor.Position;
+            var p = ScreenScaleOf(SelectedMacro).Invert(cur.X, cur.Y);
             if (step is MouseMoveStep mv) { mv.X = p.X; mv.Y = p.Y; }
             if (step is WaitForPixelStep wp) { wp.X = p.X; wp.Y = p.Y; }
         }
@@ -699,9 +701,15 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Puts recorded steps after the selected step (or at the end) and selects the last one.</summary>
+    /// <summary>Stretch from a macro's own coordinates to this screen (picked spots go the other way).</summary>
+    public static ScreenScale ScreenScaleOf(Macro? m) =>
+        m is null ? ScreenScale.None : ScreenScale.For(m, Input.InputSender.PrimaryScreenSize());
+
     public int InsertSteps(IReadOnlyList<MacroStep> steps)
     {
         if (SelectedMacro is null || steps.Count == 0) return 0;
+        // Recorded in this screen's pixels; the macro may have been made on another size.
+        ScreenScaleOf(SelectedMacro).InvertSteps(steps);
         int at = SelectedStep is null ? Steps.Count : Steps.IndexOf(SelectedStep) + 1;
         foreach (var s in steps) Steps.Insert(at++, s);
         SelectedStep = steps[^1];

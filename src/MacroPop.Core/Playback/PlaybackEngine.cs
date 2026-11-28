@@ -84,7 +84,8 @@ public sealed class PlaybackEngine
             double speed = PlaybackOptions.ClampSpeed(opts.Speed);
             var cursor = _sink.GetCursorPosition();
             var window = _sink.GetForegroundWindowOrigin() ?? (0, 0);
-            var ctx = new StepContext(run, speed, cursor, window, ct);
+            var scale = ScreenScale.For(macro, _sink.GetScreenSize());
+            var ctx = new StepContext(run, speed, cursor, window, ct) { Scale = scale };
 
             StartRules(run, ctx);
 
@@ -441,12 +442,19 @@ public sealed class PlaybackEngine
 
     private sealed record StepContext(Run Run, double Speed, (int X, int Y) Cursor, (int X, int Y) Window, CancellationToken Token)
     {
-        public (int X, int Y) Resolve(int x, int y, CoordinateMode mode) => mode switch
+        /// <summary>Stretch from the macro's screen size to this screen's.</summary>
+        public ScreenScale Scale { get; init; } = ScreenScale.None;
+
+        public (int X, int Y) Resolve(int x, int y, CoordinateMode mode)
         {
-            CoordinateMode.RelativeToCursor => (Cursor.X + x, Cursor.Y + y),
-            CoordinateMode.RelativeToWindow => (Window.X + x, Window.Y + y),
-            _ => (x, y),
-        };
+            (x, y) = Scale.Apply(x, y);
+            return mode switch
+            {
+                CoordinateMode.RelativeToCursor => (Cursor.X + x, Cursor.Y + y),
+                CoordinateMode.RelativeToWindow => (Window.X + x, Window.Y + y),
+                _ => (x, y),
+            };
+        }
     }
 
     private sealed class Run

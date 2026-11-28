@@ -289,9 +289,58 @@ public class MacroModelTests
         public void Scroll(int delta, bool horizontal) { lock (Log) Log.Add("scroll " + delta); }
         public (int X, int Y) GetCursorPosition() => (100, 100);
         public (int X, int Y)? GetForegroundWindowOrigin() => (50, 60);
+        public (int W, int H) Screen = (0, 0);
+        public (int W, int H) GetScreenSize() => Screen;
         public bool IsKeyDown(int vk) => false;
         public int GetPixel(int x, int y) => 0x123456;
         public void ReleaseAll() { lock (Log) Log.Add("releaseAll"); }
+    }
+
+    [Fact]
+    public async Task Engine_StretchesPositionsToTheScreenSize()
+    {
+        // Made on 1920x1080, played on 1280x720: every position is two thirds.
+        var sink = new FakeSink { Screen = (1280, 720) };
+        var engine = new PlaybackEngine(sink);
+        var m = new Macro
+        {
+            ScreenWidth = 1920, ScreenHeight = 1080,
+            Playback = { Speed = 10 },
+            Steps =
+            {
+                new MouseMoveStep { X = 1500, Y = 900 },
+                new MouseClickStep { X = 960, Y = 540 },
+                new MousePathStep { Points = { new PathPoint { X = 300, Y = 150, T = 0 } }, RecordedMs = 0, DurationMs = 0 },
+                new MouseMoveStep { X = 30, Y = 30, Mode = CoordinateMode.RelativeToCursor },
+            },
+        };
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "move 1000,600", "move 640,360", "mdown Left", "mup Left", "move 200,100", "move 120,120" }, sink.Log);
+    }
+
+    [Fact]
+    public async Task Engine_LeavesPositionsAloneWithoutAScreenSize()
+    {
+        var sink = new FakeSink { Screen = (1280, 720) };
+        var engine = new PlaybackEngine(sink);
+        var m = new Macro { Steps = { new MouseMoveStep { X = 1500, Y = 900 } } };
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "move 1500,900" }, sink.Log);
+    }
+
+    [Fact]
+    public void ReplaceSteps_KeepsTheMacrosScreenSizeAndConvertsTheRecording()
+    {
+        var m = new Macro { ScreenWidth = 1920, ScreenHeight = 1080 };
+        m.ReplaceSteps(new List<MacroStep> { new MouseClickStep { X = 640, Y = 360 } }, DateTime.UtcNow, (1280, 720));
+        Assert.Equal((1920, 1080), (m.ScreenWidth, m.ScreenHeight));
+        var c = Assert.IsType<MouseClickStep>(m.Steps[0]);
+        Assert.Equal((960, 540), (c.X, c.Y));
+
+        var fresh = new Macro();
+        fresh.ReplaceSteps(new List<MacroStep> { new MouseClickStep { X = 10, Y = 20 } }, DateTime.UtcNow, (1280, 720));
+        Assert.Equal((1280, 720), (fresh.ScreenWidth, fresh.ScreenHeight));
+        Assert.Equal((10, 20), (((MouseClickStep)fresh.Steps[0]).X, ((MouseClickStep)fresh.Steps[0]).Y));
     }
 
     [Fact]

@@ -20,6 +20,8 @@ public interface IInputSink
     (int X, int Y) GetCursorPosition();
     /// <summary>Top-left of the foreground window, or null if unknown.</summary>
     (int X, int Y)? GetForegroundWindowOrigin();
+    /// <summary>Size of the main screen in pixels, used to stretch macros made on another size. (0, 0) = unknown.</summary>
+    (int W, int H) GetScreenSize() => (0, 0);
     /// <summary>Physical key/button state (works for keys MacroPop itself swallows).</summary>
     bool IsKeyDown(int vk);
     /// <summary>Screen pixel as 0xRRGGBB.</summary>

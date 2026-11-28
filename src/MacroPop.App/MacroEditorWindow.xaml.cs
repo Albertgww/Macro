@@ -245,9 +245,10 @@ public partial class MacroEditorWindow : Window
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            var p = System.Windows.Forms.Cursor.Position;
+            var cur = System.Windows.Forms.Cursor.Position;
             var sink = new Input.InputSender();
-            int rgb = sink.GetPixel(p.X, p.Y);
+            int rgb = sink.GetPixel(cur.X, cur.Y);
+            var p = ToMacro(cur);
             step.X = p.X;
             step.Y = p.Y;
             step.Mode = CoordinateMode.Absolute;
@@ -264,8 +265,13 @@ public partial class MacroEditorWindow : Window
     private void ShowWatchedColor()
     {
         if (!_vm.VariablesOpen) return;
-        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(_pixels.GetPixel);
+        var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
+        int Read(int x, int y) { var s = scale.Apply(x, y); return _pixels.GetPixel(s.X, s.Y); }
+        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read);
     }
+
+    /// <summary>A spot on this screen in the macro's own coordinates (it may have been made on another screen size).</summary>
+    private (int X, int Y) ToMacro(System.Drawing.Point p) => MainViewModel.ScreenScaleOf(_vm.SelectedMacro).Invert(p.X, p.Y);
 
     // ------------------------------------------------------------------ variables
 
@@ -311,8 +317,9 @@ public partial class MacroEditorWindow : Window
         if (sender is not FrameworkElement { DataContext: ViewModels.CheckViewModel c }) return;
         AfterThreeSeconds("Hold the mouse over the spot while the color shows · 3 s", p =>
         {
-            c.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
-            _vm.Controller.Flash($"Check: {c.Color} @ {p.X},{p.Y}");
+            var q = ToMacro(p);
+            c.PickSpot(q.X, q.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Check: {c.Color} @ {q.X},{q.Y}");
         });
     }
 
@@ -321,8 +328,9 @@ public partial class MacroEditorWindow : Window
         if (RuleOf(sender) is not { } r) return;
         AfterThreeSeconds("Hold the mouse over the spot for the new check · 3 s", p =>
         {
-            r.AddCheck(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
-            _vm.Controller.Flash($"Added check: {p.X},{p.Y}");
+            var q = ToMacro(p);
+            r.AddCheck(q.X, q.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Added check: {q.X},{q.Y}");
         });
     }
 
@@ -423,7 +431,7 @@ public partial class MacroEditorWindow : Window
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            var p = System.Windows.Forms.Cursor.Position;
+            var p = ToMacro(System.Windows.Forms.Cursor.Position);
             if (step is MouseClickStep c) { c.X = p.X; c.Y = p.Y; c.Mode = CoordinateMode.Absolute; }
             if (step is MouseMoveStep mv) { mv.X = p.X; mv.Y = p.Y; mv.Mode = CoordinateMode.Absolute; }
             _vm.Controller.Flash($"Picked {p.X},{p.Y}");

@@ -179,6 +179,10 @@ public sealed class AppController : IDisposable
     public void SaveNow()
     {
         _saveTimer.Stop();
+        // Macros without a screen size (older ones, new empty ones, imports from older versions) get this
+        // screen's, so they stretch correctly once shared to a screen of another size.
+        var screen = Input.InputSender.PrimaryScreenSize();
+        foreach (var m in Config.Macros) m.EnsureScreenSize(screen);
         try { Store.Save(Config); }
         catch (Exception ex) { Notify?.Invoke("Could not save settings: " + ex.Message); }
     }
@@ -678,7 +682,7 @@ public sealed class AppController : IDisposable
         if (target is not null)
         {
             int before = target.Steps.Count;
-            target.ReplaceSteps(steps, DateTime.UtcNow);
+            target.ReplaceSteps(steps, DateTime.UtcNow, Input.InputSender.PrimaryScreenSize());
             MarkDirty();
             Flash($"✓ Updated {target.Name} · {before} → {steps.Count} steps");
             Notify?.Invoke($"Updated \"{target.Name}\": {before} → {steps.Count} steps. The old steps are in the backups folder.");
@@ -693,6 +697,7 @@ public sealed class AppController : IDisposable
             Order = Config.Macros.Count == 0 ? 0 : Config.Macros.Max(m => m.Order) + 1,
             Steps = steps,
         };
+        macro.EnsureScreenSize(Input.InputSender.PrimaryScreenSize());
         Config.Macros.Add(macro);
         MarkDirty();
         Flash($"✓ New macro \"{macro.Name}\" · {steps.Count} steps");

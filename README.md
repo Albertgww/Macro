@@ -79,6 +79,9 @@ input like every macro tool. The source code is all in this repository.
   folder of the app that was in front. Or use **{● REC}** on the Macros page (the window minimizes).
 - Options on the **Triggers** page: ignore mouse movement (off by default, so recordings keep mouse moves),
   absolute or relative coordinates.
+- Each macro remembers the screen size it was made on. On a screen of another size, every click, move and pixel
+  check is stretched to fit, so shared macros hit the same spots on any resolution. Width and height stretch
+  separately, so a game whose layout changes with the aspect ratio (for example 16:9 vs 21:9) can still be off.
 
 ### Library and editor
 

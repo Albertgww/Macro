@@ -113,6 +113,11 @@ public sealed class InputSender : IInputSink
     public void Scroll(int delta, bool horizontal) =>
         Send(Mouse(0, 0, unchecked((uint)delta), horizontal ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL));
 
+    public (int W, int H) GetScreenSize() => PrimaryScreenSize();
+
+    /// <summary>Main screen size in physical pixels (the same pixels clicks and GetPixel use).</summary>
+    public static (int W, int H) PrimaryScreenSize() => (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
     public (int X, int Y) GetCursorPosition() => GetCursorPos(out var p) ? (p.X, p.Y) : (0, 0);
 
     public (int X, int Y)? GetForegroundWindowOrigin()

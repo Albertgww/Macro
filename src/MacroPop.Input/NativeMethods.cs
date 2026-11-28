@@ -28,6 +28,7 @@ internal static class NativeMethods
         MOUSEEVENTF_ABSOLUTE = 0x8000;
     public const uint XBUTTON1 = 1, XBUTTON2 = 2;
 
+    public const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
     public const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
 
     public delegate nint LowLevelProc(int nCode, nint wParam, nint lParam);

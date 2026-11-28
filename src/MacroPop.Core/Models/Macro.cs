@@ -31,6 +31,12 @@ public sealed class Macro
     public int Order { get; set; }
     /// <summary>Optional direct hotkey, e.g. "Ctrl+Alt+1" or "F13".</summary>
     public string? Hotkey { get; set; }
+    /// <summary>
+    /// Size of the screen the positions were made on. Playback stretches them to the current screen
+    /// (see <see cref="ScreenScale"/>), so the macro works on any resolution. Null = unknown, no stretching.
+    /// </summary>
+    public int? ScreenWidth { get; set; }
+    public int? ScreenHeight { get; set; }
     public PlaybackOptions Playback { get; set; } = new();
     public List<MacroStep> Steps { get; set; } = new();
     /// <summary>IF pixel THEN script rules, checked in the background while this macro runs.</summary>
@@ -57,10 +63,26 @@ public sealed class Macro
     public bool RecentlyUpdated => UpdatedUtc is { } u && (LastUsedUtc is null || LastUsedUtc < u);
 
     /// <summary>Replace the steps with a fresh recording and mark the macro as updated.</summary>
-    public void ReplaceSteps(List<MacroStep> steps, DateTime nowUtc)
+    public void ReplaceSteps(List<MacroStep> steps, DateTime nowUtc, (int W, int H)? screen = null)
     {
+        // A fresh recording is in this screen's pixels. The rules (and their scripts) keep the macro's own
+        // coordinates, so the new steps are turned into those instead.
+        if (screen is { W: > 0, H: > 0 } s)
+        {
+            EnsureScreenSize(s);
+            ScreenScale.For(this, s).InvertSteps(steps);
+        }
         Steps = steps;
         UpdatedUtc = nowUtc;
+    }
+
+    /// <summary>Record the screen size if the macro has none yet (macros made before sizes were saved).</summary>
+    public void EnsureScreenSize((int W, int H) screen)
+    {
+        if (ScreenWidth is > 0 && ScreenHeight is > 0) return;
+        if (screen.W <= 0 || screen.H <= 0) return;
+        ScreenWidth = screen.W;
+        ScreenHeight = screen.H;
     }
 
     /// <summary>Comma-separated view of <see cref="Tags"/> for simple editing.</summary>
