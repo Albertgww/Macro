@@ -240,6 +240,11 @@ public sealed class PlaybackEngine
     private bool Holds(MacroRule rule, StepContext ctx) => rule.Evaluate(c =>
     {
         var (x, y) = ctx.Resolve(c.X, c.Y, c.Mode);
+        if (c.Area is { } a)
+        {
+            var (w, h) = ctx.ScaleSize(a.W, a.H);
+            return _sink.Capture(x, y, w, h) is { } px && c.MatchesArea(px, w, h);
+        }
         return c.Matches(_sink.GetPixel(x, y));
     });
 
@@ -444,6 +449,13 @@ public sealed class PlaybackEngine
     {
         /// <summary>Stretch from the macro's screen size to this screen's.</summary>
         public ScreenScale Scale { get; init; } = ScreenScale.None;
+
+        /// <summary>An area's width and height on this screen (at least 1 × 1).</summary>
+        public (int W, int H) ScaleSize(int w, int h)
+        {
+            var (sw, sh) = Scale.Apply(w, h);
+            return (Math.Max(1, sw), Math.Max(1, sh));
+        }
 
         public (int X, int Y) Resolve(int x, int y, CoordinateMode mode)
         {

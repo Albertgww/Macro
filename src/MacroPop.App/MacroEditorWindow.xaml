@@ -493,10 +493,43 @@
                                                                     <DataTemplate>
                                                                         <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="6,1,0,1" Margin="0,0,0,4">
                                                                             <StackPanel>
-                                                                                <DockPanel>
+                                                                                <!-- Area check: a box on the screen that must look the same as when it was picked -->
+                                                                                <DockPanel Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
                                                                                     <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
                                                                                             Click="RemoveCheck_Click" ToolTip="Remove this check"
                                                                                             Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
+                                                                                    <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="▭" FontSize="13" Click="PickArea_Click" Margin="0,0,4,0"
+                                                                                            ToolTip="Select the area again: drag a box over the screen" />
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="AREA" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="0,0,4,0" />
+                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="Left edge (X)" />
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="," VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.Dim}" Margin="1,0,3,2" />
+                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" ToolTip="Top edge (Y)" />
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding AreaSize}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="6,0,0,0" />
+                                                                                    <ComboBox DockPanel.Dock="Left" Width="74" Margin="8,0,8,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
+                                                                                              SelectedValuePath="Value" SelectedValue="{Binding Not}" />
+                                                                                    <Border DockPanel.Dock="Left" Height="30" MaxWidth="72" BorderThickness="1" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                                                            BorderBrush="{DynamicResource Brush.BorderHi}" ToolTip="What the area looked like when you picked it">
+                                                                                        <Image Source="{Binding AreaThumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                                                                    </Border>
+                                                                                    <Border />
+                                                                                </DockPanel>
+                                                                                <DockPanel Margin="22,2,0,0" Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="same when at least" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Margin="4,0,0,0" Text="{Binding MatchPercent, UpdateSourceTrigger=PropertyChanged}"
+                                                                                             ToolTip="How much of the area must look the same (1–100). Lower it if small things in the area move or blink." />
+                                                                                    <TextBlock DockPanel.Dock="Left" Text="% matches" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="2,0,0,0" />
+                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="◎ pixel" Click="PickCheck_Click"
+                                                                                            ToolTip="Make this a one-pixel color check instead: hold the mouse over the spot for 3 seconds" />
+                                                                                    <Border />
+                                                                                </DockPanel>
+
+                                                                                <!-- Pixel check: one spot must be (or not be) a color -->
+                                                                                <DockPanel Visibility="{Binding IsPixel, Converter={StaticResource BoolToVis}}">
+                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
+                                                                                            Click="RemoveCheck_Click" ToolTip="Remove this check"
+                                                                                            Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
+                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="▭" Click="PickArea_Click" Margin="0,0,6,0"
+                                                                                            ToolTip="Watch an area instead: drag a box over the screen. It starts when the area looks the same again." />
                                                                                     <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="◎" FontSize="13" Click="PickCheck_Click" Margin="0,0,4,0"
                                                                                             ToolTip="Pick: hold the mouse over the spot while the color is on screen. After 3 seconds the spot and its color are filled in." />
                                                                                     <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="X" />
@@ -534,6 +567,8 @@
                                                             <DockPanel>
                                                                 <Button DockPanel.Dock="Left" Content="+ ADD CHECK" Click="AddCheck_Click" Style="{StaticResource Btn.Dim}"
                                                                         ToolTip="Something else that must be true too. Hold the mouse over the spot for 3 seconds." />
+                                                                <Button DockPanel.Dock="Left" Content="+ ADD AREA" Click="AddAreaCheck_Click" Style="{StaticResource Btn.Dim}" Margin="6,0,0,0"
+                                                                        ToolTip="Watch a part of the screen: drag a box over it. The check is true when that area looks the same as now." />
                                                                 <ComboBox Margin="8,0,0,0" ItemsSource="{x:Static vm:RuleViewModel.MatchChoices}" DisplayMemberPath="Name"
                                                                           SelectedValuePath="Value" SelectedValue="{Binding MatchAny}"
                                                                           Visibility="{Binding HasManyChecks, Converter={StaticResource BoolToVis}}"

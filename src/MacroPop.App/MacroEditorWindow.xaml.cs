@@ -267,7 +267,59 @@ public partial class MacroEditorWindow : Window
         if (!_vm.VariablesOpen) return;
         var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
         int Read(int x, int y) { var s = scale.Apply(x, y); return _pixels.GetPixel(s.X, s.Y); }
-        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read);
+        (int[]?, int, int) Grab(int x, int y, int w, int h)
+        {
+            var p = scale.Apply(x, y);
+            var s = scale.Apply(w, h);
+            int sw = Math.Max(1, s.X), sh = Math.Max(1, s.Y);
+            return (_pixels.Capture(p.X, p.Y, sw, sh), sw, sh);
+        }
+        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read, Grab);
+    }
+
+    // ------------------------------------------------------------------ area checks
+
+    /// <summary>
+    /// Hide the editor, let the user drag a box over the screen, then remember what is inside it.
+    /// <paramref name="done"/> gets the box's top-left corner (macro coordinates) and the remembered area.
+    /// </summary>
+    private void SelectArea(Action<int, int, AreaSpec> done)
+    {
+        var before = WindowState;
+        WindowState = WindowState.Minimized;
+        AreaSelectWindow.Pick("Drag a box around the area to watch · Esc to cancel", rect =>
+        {
+            if (rect is not { } r) { WindowState = before; Activate(); return; }
+            // Give the selection window a moment to disappear before reading the screen.
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                var px = _pixels.Capture(r.X, r.Y, r.Width, r.Height);
+                WindowState = before;
+                Activate();
+                if (px is null) { _vm.Controller.Flash("Could not read that area", danger: true); return; }
+                var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
+                var pos = scale.Invert(r.X, r.Y);
+                var size = scale.Invert(r.Width, r.Height);
+                var area = AreaSpec.From(px, r.Width, r.Height, size.X, size.Y);
+                done(pos.X, pos.Y, area);
+                _vm.Controller.Flash($"Area {area.W}×{area.H} @ {pos.X},{pos.Y} saved");
+            };
+            t.Start();
+        });
+    }
+
+    private void PickArea_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.CheckViewModel c }) return;
+        SelectArea((x, y, area) => c.SetArea(x, y, area));
+    }
+
+    private void AddAreaCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleOf(sender) is not { } r) return;
+        SelectArea((x, y, area) => r.AddAreaCheck(x, y, area));
     }
 
     /// <summary>A spot on this screen in the macro's own coordinates (it may have been made on another screen size).</summary>

@@ -140,6 +140,40 @@ public sealed class InputSender : IInputSink
         finally { ReleaseDC(0, dc); }
     }
 
+    /// <summary>Copy a screen area in one go (GDI BitBlt), as 0xRRGGBB row by row.</summary>
+    public int[]? Capture(int x, int y, int w, int h)
+    {
+        if (w <= 0 || h <= 0 || (long)w * h > 16_000_000) return null;
+        nint screen = NativeMethods.GetDC(0), mem = 0, bmp = 0, old = 0;
+        try
+        {
+            mem = NativeMethods.CreateCompatibleDC(screen);
+            bmp = NativeMethods.CreateCompatibleBitmap(screen, w, h);
+            if (mem == 0 || bmp == 0) return null;
+            old = NativeMethods.SelectObject(mem, bmp);
+            if (!NativeMethods.BitBlt(mem, 0, 0, w, h, screen, x, y, NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT)) return null;
+            NativeMethods.SelectObject(mem, old);
+            old = 0;
+            var bmi = new NativeMethods.BITMAPINFOHEADER
+            {
+                biSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.BITMAPINFOHEADER>(),
+                biWidth = w, biHeight = -h, // negative: rows top to bottom
+                biPlanes = 1, biBitCount = 32,
+            };
+            var px = new int[w * h];
+            if (NativeMethods.GetDIBits(mem, bmp, 0, (uint)h, px, ref bmi, 0) == 0) return null;
+            for (int i = 0; i < px.Length; i++) px[i] &= 0xFFFFFF; // BGRA in memory = 0x00RRGGBB as an int
+            return px;
+        }
+        finally
+        {
+            if (old != 0) NativeMethods.SelectObject(mem, old);
+            if (bmp != 0) NativeMethods.DeleteObject(bmp);
+            if (mem != 0) NativeMethods.DeleteDC(mem);
+            ReleaseDC(0, screen);
+        }
+    }
+
     public void ReleaseAll()
     {
         int[] keys;

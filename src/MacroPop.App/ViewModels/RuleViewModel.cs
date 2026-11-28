@@ -42,6 +42,16 @@ public sealed class RuleViewModel : ObservableObject
         Changed();
     }
 
+    /// <summary>Add another check that watches a screen area.</summary>
+    public void AddAreaCheck(int x, int y, AreaSpec area)
+    {
+        var c = new RuleCheck { X = x, Y = y, Area = area, Tolerance = Rule.Tolerance, Mode = CoordinateMode.Absolute };
+        Rule.MoreChecks.Add(c);
+        Checks.Add(new CheckViewModel(this, Rule, c));
+        Raise(nameof(HasManyChecks));
+        Changed();
+    }
+
     /// <summary>Remove a check. Removing the first one moves the next one into its place; the last one stays.</summary>
     public void RemoveCheck(CheckViewModel check)
     {
@@ -49,7 +59,7 @@ public sealed class RuleViewModel : ObservableObject
         if (check.IsFirst)
         {
             var next = Rule.MoreChecks[0];
-            Rule.X = next.X; Rule.Y = next.Y; Rule.Mode = next.Mode; Rule.Color = next.Color; Rule.Tolerance = next.Tolerance; Rule.Not = next.Not;
+            Rule.X = next.X; Rule.Y = next.Y; Rule.Mode = next.Mode; Rule.Color = next.Color; Rule.Tolerance = next.Tolerance; Rule.Not = next.Not; Rule.Area = next.Area;
             Rule.MoreChecks.RemoveAt(0);
         }
         else Rule.MoreChecks.Remove(check.Extra!);
@@ -116,7 +126,9 @@ public sealed class RuleViewModel : ObservableObject
             };
             int more = Rule.MoreChecks?.Count ?? 0;
             // One readable line: when <first spot> (+ the others) → steps, then only the options that are not default.
-            var when = $"when {Rule.X},{Rule.Y} is {(Rule.Not ? "not " : "")}{Rule.Color}"
+            var when = (Rule.Area is { } a
+                           ? $"when area {Rule.X},{Rule.Y} {a.W}×{a.H} is {(Rule.Not ? "not " : "")}the same"
+                           : $"when {Rule.X},{Rule.Y} is {(Rule.Not ? "not " : "")}{Rule.Color}")
                        + (more == 0 ? "" : $" +{more} ({(Rule.MatchAny ? "any" : "all")})");
             var extras = "";
             if (Rule.HoldMs > 0) extras += $" · hold {Rule.HoldMs}ms";
@@ -253,9 +265,9 @@ public sealed class RuleViewModel : ObservableObject
     public string Now { get => _now; private set => Set(ref _now, value); }
     public bool NowMatch { get => _nowMatch; private set => Set(ref _nowMatch, value); }
 
-    public void ShowNow(Func<int, int, int> getPixel)
+    public void ShowNow(Func<int, int, int> getPixel, Func<int, int, int, int, (int[]? Pixels, int W, int H)> capture)
     {
-        var results = Checks.Select(c => c.ShowNow(getPixel)).ToList();
+        var results = Checks.Select(c => c.ShowNow(getPixel, capture)).ToList();
         bool match = Rule.MatchAny ? results.Any(r => r) : results.All(r => r);
         Now = "Right now: " + (match ? "WOULD START" : "would not start")
               + (results.Count > 1 ? $" ({results.Count(r => r)} of {results.Count} true)" : "");

@@ -34,13 +34,31 @@ public sealed class RuleCheck
     public int Tolerance { get; set; } = 10;
     /// <summary>True: the check holds when the pixel is NOT that color.</summary>
     public bool Not { get; set; }
+    /// <summary>
+    /// Set: an area check. X/Y is the area's top-left corner and the check holds when the area looks the same
+    /// as when it was picked. Null: a one-pixel color check.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AreaSpec? Area { get; set; }
 
-    public RuleCheck Clone() => (RuleCheck)MemberwiseClone();
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsArea => Area is not null;
+
+    public RuleCheck Clone()
+    {
+        var copy = (RuleCheck)MemberwiseClone();
+        copy.Area = Area?.Clone();
+        return copy;
+    }
 
     /// <summary>Whether a pixel value satisfies the check. False when the color is not valid "#RRGGBB".</summary>
     public bool Matches(int rgb) =>
         WaitForPixelStep.TryParseColor(Color, out var want)
         && WaitForPixelStep.ColorsMatch(rgb, want, Tolerance) != Not;
+
+    /// <summary>Area check: whether captured pixels (w × h, 0xRRGGBB) look the same (or not, with <see cref="Not"/>).</summary>
+    public bool MatchesArea(int[] pixels, int w, int h) =>
+        Area is { IsValid: true } a && (a.Compare(pixels, w, h, Tolerance) * 100 >= Math.Clamp(a.MatchPercent, 1, 100)) != Not;
 }
 
 /// <summary>
@@ -63,6 +81,9 @@ public sealed class MacroRule
     public int Tolerance { get; set; } = 10;
     /// <summary>True: the rule fires when the pixel is NOT that color.</summary>
     public bool Not { get; set; }
+    /// <summary>Set: the first check is an area check (see <see cref="RuleCheck.Area"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AreaSpec? Area { get; set; }
     /// <summary>More checks besides the first one.</summary>
     public List<RuleCheck> MoreChecks { get; set; } = new();
     /// <summary>False: every check must hold. True: any one check is enough.</summary>
@@ -95,6 +116,7 @@ public sealed class MacroRule
     {
         var copy = (MacroRule)MemberwiseClone();
         copy.MoreChecks = (MoreChecks ?? new()).Select(c => c.Clone()).ToList();
+        copy.Area = Area?.Clone();
         return copy;
     }
 
@@ -102,7 +124,7 @@ public sealed class MacroRule
     public bool Matches(int rgb) => FirstCheck().Matches(rgb);
 
     /// <summary>The first check, as a separate object (changing it does not change the rule).</summary>
-    public RuleCheck FirstCheck() => new() { X = X, Y = Y, Mode = Mode, Color = Color, Tolerance = Tolerance, Not = Not };
+    public RuleCheck FirstCheck() => new() { X = X, Y = Y, Mode = Mode, Color = Color, Tolerance = Tolerance, Not = Not, Area = Area?.Clone() };
 
     /// <summary>Every check: the first one, then <see cref="MoreChecks"/>.</summary>
     public IEnumerable<RuleCheck> AllChecks()

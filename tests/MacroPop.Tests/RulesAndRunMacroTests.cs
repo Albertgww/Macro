@@ -172,6 +172,28 @@ public class RulesAndRunMacroTests
         Assert.Equal("move 7,8", log.Last(l => l.StartsWith("move")));
     }
 
+    [Fact]
+    public async Task AreaRule_StartsWhenTheAreaLooksTheSame()
+    {
+        // Remembered as all green; the sink's screen is all green, so the area matches.
+        var green = Enumerable.Repeat(0x00FF00, 10 * 10).ToArray();
+        var main = new Macro
+        {
+            Name = "main",
+            Steps = { new WaitStep { Ms = 300 }, new KeyStep { Key = "Q" } },
+            Rules = { new MacroRule { X = 5, Y = 5, Area = AreaSpec.From(green, 10, 10, 10, 10), Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Script = "key F" } },
+        };
+        var (engine, sink, _) = Setup(main);
+        sink.Pixel = 0x00FF00;
+        await engine.Start(main)!;
+        Assert.Contains("down F", sink.Snapshot());
+
+        var (engine2, sink2, _) = Setup(main);
+        sink2.Pixel = 0xFF0000;
+        await engine2.Start(main)!;
+        Assert.DoesNotContain("down F", sink2.Snapshot());
+    }
+
     [Theory]
     [InlineData(RuleRepeat.WhenItAppears, 2)]
     [InlineData(RuleRepeat.OncePerRun, 1)]

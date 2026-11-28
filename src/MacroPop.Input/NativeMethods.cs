@@ -166,4 +166,26 @@ internal static class NativeMethods
 
     [DllImport("gdi32.dll")]
     public static extern uint GetPixel(nint hdc, int x, int y);
+
+    // ---- screen area capture (area checks)
+    public const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public uint biCompression, biSizeImage;
+        public int biXPelsPerMeter, biYPelsPerMeter;
+        public uint biClrUsed, biClrImportant;
+    }
+
+    [DllImport("gdi32.dll")] public static extern nint CreateCompatibleDC(nint hdc);
+    [DllImport("gdi32.dll")] public static extern nint CreateCompatibleBitmap(nint hdc, int w, int h);
+    [DllImport("gdi32.dll")] public static extern nint SelectObject(nint hdc, nint obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteDC(nint hdc);
+    [DllImport("gdi32.dll")] public static extern bool BitBlt(nint dst, int x, int y, int w, int h, nint src, int sx, int sy, uint rop);
+    [DllImport("gdi32.dll")] public static extern int GetDIBits(nint hdc, nint bmp, uint start, uint lines, int[] bits, ref BITMAPINFOHEADER bmi, uint usage);
 }

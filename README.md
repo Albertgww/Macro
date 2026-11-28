@@ -102,6 +102,10 @@ input like every macro tool. The source code is all in this repository.
   `Enter` edit, `Del` deletes the selected macro or step.
 - Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
 - Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
+- **Variables** watch the screen while the macro runs and do their own steps when their checks are true. A check is
+  either one pixel's color (◎, hold the mouse over it for 3 seconds) or an area (▭ or **+ ADD AREA**: drag a box over
+  the screen, like selecting on the desktop). An area check is true when the area looks the same as when it was
+  picked; "same when at least N % matches" sets how strict it is. The editor shows live whether each check holds.
 - **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
 
 ### The pop-up

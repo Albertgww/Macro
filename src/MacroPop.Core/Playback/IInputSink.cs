@@ -27,6 +27,17 @@ public interface IInputSink
     /// <summary>Screen pixel as 0xRRGGBB.</summary>
     int GetPixel(int x, int y);
 
+    /// <summary>A screen area as w × h colors (0xRRGGBB, row by row), or null if it can't be read.</summary>
+    int[]? Capture(int x, int y, int w, int h)
+    {
+        if (w <= 0 || h <= 0) return null;
+        var px = new int[w * h];
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+                px[j * w + i] = GetPixel(x + i, y + j);
+        return px;
+    }
+
     /// <summary>Release every key/button this sink pressed and has not released.</summary>
     void ReleaseAll();
 }
