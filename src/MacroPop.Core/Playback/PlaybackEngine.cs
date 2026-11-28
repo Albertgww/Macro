@@ -8,18 +8,18 @@ namespace MacroPop.Core.Playback;
 /// <summary>
 /// Runs macros on background threads. Each run has its own CancellationTokenSource and tracks the
 /// keys/buttons it pressed, so stopping one macro releases only what that macro holds.
-/// Runs can start other runs ("Run macro" steps, linked color watchers) and can be paused between steps.
+/// Runs can start other runs ("Run macro" steps), and their rules (IF pixel THEN script) can pause them between steps.
 /// </summary>
 public sealed class PlaybackEngine
 {
     /// <summary>Minimum pause between typed characters, so target apps keep up.</summary>
     public const double MinCharGapMs = 12;
-    /// <summary>How long a color watcher waits for the main macro to reach a safe point before acting anyway.</summary>
+    /// <summary>How long a rule waits for its macro to reach a safe point before acting anyway.</summary>
     public const int PauseTimeoutMs = 1000;
 
     private readonly IInputSink _sink;
     private readonly ConcurrentDictionary<string, Run> _runs = new();
-    /// <summary>One watcher fix at a time, so two watchers never fight over the mouse.</summary>
+    /// <summary>One rule script at a time, so two rules never fight over the mouse.</summary>
     private readonly object _fixLock = new();
 
     public PlaybackEngine(IInputSink sink) => _sink = sink;
@@ -28,17 +28,17 @@ public sealed class PlaybackEngine
     public event Action? RunningChanged;
     /// <summary>Raised (on a background thread) when a macro throws.</summary>
     public event Action<Macro, Exception>? MacroFailed;
-    /// <summary>Raised (on a background thread) when a color watcher sees its color and starts its steps.</summary>
-    public event Action<Macro>? WatcherFired;
+    /// <summary>Raised (on a background thread) when a rule's condition is met and its script starts.</summary>
+    public event Action<Macro, MacroRule>? RuleFired;
 
     /// <summary>Finds a macro by id, for "Run macro" steps. Set by the app.</summary>
     public Func<string, Macro?>? ResolveMacro { get; set; }
-    /// <summary>The enabled color watchers linked to a main macro id. Set by the app.</summary>
-    public Func<string, IEnumerable<Macro>>? LinkedWatchers { get; set; }
+    /// <summary>Finds a macro id by name, for "run"/"start" lines in rule scripts. Set by the app.</summary>
+    public Func<string, string?>? FindMacroIdByName { get; set; }
 
     public bool AnyRunning => !_runs.IsEmpty;
-    /// <summary>A color watcher is armed (running).</summary>
-    public bool AnyWatching => _runs.Values.Any(r => r.Macro.IsWatcher);
+    /// <summary>A running macro has rules checking the screen.</summary>
+    public bool AnyWatching => _runs.Values.Any(r => r.Macro.Rules.Any(x => x.Enabled));
     public IReadOnlyCollection<string> RunningIds => _runs.Keys.ToArray();
     public bool IsRunning(string macroId) => _runs.ContainsKey(macroId);
 
@@ -63,7 +63,7 @@ public sealed class PlaybackEngine
         if (_runs.TryGetValue(macroId, out var run)) run.Cancel();
     }
 
-    /// <summary>Panic: cancel everything (watchers too) and release every held key/button immediately.</summary>
+    /// <summary>Panic: cancel everything (rules too) and release every held key/button immediately.</summary>
     public void StopAll()
     {
         foreach (var r in _runs.Values) r.Cancel();
@@ -86,11 +86,7 @@ public sealed class PlaybackEngine
             var window = _sink.GetForegroundWindowOrigin() ?? (0, 0);
             var ctx = new StepContext(run, speed, cursor, window, ct);
 
-            if (macro.IsWatcher) { Watch(run, ctx); return; }
-
-            // Color watchers linked to this macro are armed while it runs.
-            foreach (var w in LinkedWatchers?.Invoke(macro.Id) ?? Enumerable.Empty<Macro>())
-                if (w.Id != macro.Id && Start(w) is not null) run.AddChild(w.Id);
+            StartRules(run, ctx);
 
             int done = 0;
             int loops = Math.Max(1, opts.LoopCount);
@@ -127,68 +123,104 @@ public sealed class PlaybackEngine
 
     private void WaitForChildren(Run run)
     {
-        while (run.ChildIds.Any(id => _runs.TryGetValue(id, out var c) && !c.Macro.IsWatcher))
+        while (run.ChildIds.Any(id => _runs.ContainsKey(id)))
             run.Wait(15, run.Token);
     }
 
-    // ======================================================================= color watcher
+    // ======================================================================= rules
 
-    /// <summary>Poll the watched pixel until stopped. Each time the color appears (no match to match), fix it.</summary>
-    private void Watch(Run run, StepContext ctx)
+    /// <summary>Check the macro's enabled rules in the background for as long as the run lasts.</summary>
+    private void StartRules(Run run, StepContext ctx)
     {
-        var w = run.Macro.Watcher!;
-        if (!WaitForPixelStep.TryParseColor(w.Color, out var want))
-            throw new InvalidOperationException($"bad color '{w.Color}', use #RRGGBB.");
-        var (x, y) = ctx.Resolve(w.X, w.Y, w.Mode);
-        bool Matches() => WaitForPixelStep.ColorsMatch(_sink.GetPixel(x, y), want, w.Tolerance);
-
-        bool before = false;
-        while (true)
+        var rules = run.Macro.Rules.Where(r => r.Enabled).ToList();
+        if (rules.Count == 0) return;
+        Task.Factory.StartNew(() =>
         {
-            run.Token.ThrowIfCancellationRequested();
-            bool now = Matches();
-            if (now && !before)
+            try { CheckRules(run, ctx, rules); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { MacroFailed?.Invoke(run.Macro, ex); run.Cancel(); }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    private void CheckRules(Run run, StepContext ctx, List<MacroRule> rules)
+    {
+        var ct = run.Token;
+        var before = new bool[rules.Count];
+        var fired = new bool[rules.Count];
+        var due = new long[rules.Count];
+        var scripts = new List<MacroStep>?[rules.Count];
+
+        while (!ct.IsCancellationRequested)
+        {
+            long now = Environment.TickCount64;
+            for (int i = 0; i < rules.Count; i++)
             {
-                Fix(run, ctx, w);
-                now = Matches();
+                if (now < due[i]) continue;
+                var rule = rules[i];
+                due[i] = now + Math.Max(10, rule.CheckMs);
+                var (x, y) = ctx.Resolve(rule.X, rule.Y, rule.Mode);
+                bool match = rule.Matches(_sink.GetPixel(x, y));
+                bool go = rule.Repeat switch
+                {
+                    RuleRepeat.WhileTrue => match,
+                    RuleRepeat.OncePerRun => match && !fired[i],
+                    _ => match && !before[i],
+                };
+                before[i] = match;
+                if (!go) continue;
+
+                if (scripts[i] is null)
+                {
+                    var parsed = StepScript.Parse(rule.Script, FindMacroIdByName);
+                    if (!parsed.Ok)
+                        throw new InvalidOperationException($"rule {RuleLabel(rule)}: {parsed.Errors[0]}");
+                    scripts[i] = parsed.Steps;
+                }
+                fired[i] = true;
+                RunRule(run, ctx, rule, scripts[i]!);
+                before[i] = rule.Matches(_sink.GetPixel(x, y));
+                now = Environment.TickCount64;
             }
-            before = now;
-            run.Wait(Math.Max(10, w.PollMs), run.Token);
+            // Not run.Wait: the rules must keep checking while the macro itself is paused.
+            if (ct.WaitHandle.WaitOne(10)) break;
         }
     }
 
+    private static string RuleLabel(MacroRule r) => r.Name.Length > 0 ? $"'{r.Name}'" : $"at {r.X},{r.Y}";
+
     /// <summary>
-    /// Pause the main macro (and what it started), let go of what it holds, run the watcher's steps,
-    /// then put the cursor and the held keys back and resume.
+    /// Run a rule's script. With PauseMacro: pause the macro (and what it started) at a safe point, let go of
+    /// what it holds, run the script, press the keys again and resume. ReturnCursor puts the cursor back.
     /// </summary>
-    private void Fix(Run watcher, StepContext ctx, ColorWatcher w)
+    private void RunRule(Run owner, StepContext ctx, MacroRule rule, List<MacroStep> steps)
     {
         lock (_fixLock)
         {
-            var ct = watcher.Token;
+            var ct = owner.Token;
             ct.ThrowIfCancellationRequested();
-            WatcherFired?.Invoke(watcher.Macro);
+            RuleFired?.Invoke(owner.Macro, rule);
 
-            var paused = w.MainMacroId is { } id && _runs.TryGetValue(id, out var main)
-                ? Family(main).Where(r => !ReferenceEquals(r, watcher)).ToList()
-                : new List<Run>();
+            var paused = rule.PauseMacro ? Family(owner).ToList() : new List<Run>();
             foreach (var r in paused) r.RequestPause();
             foreach (var r in paused) r.WaitParked(PauseTimeoutMs, ct);
 
             var cursor = _sink.GetCursorPosition();
             var held = paused.Select(r => (Run: r, Keys: r.LetGoOfHeld(_sink))).ToList();
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var actor = new Run(owner.Macro, cts);
             try
             {
-                foreach (var step in watcher.Macro.Steps)
+                var actx = ctx with { Run = actor, Token = actor.Token };
+                foreach (var step in steps)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    ExecuteStep(step, ctx);
+                    actor.Token.ThrowIfCancellationRequested();
+                    ExecuteStep(step, actx);
                 }
             }
             finally
             {
-                watcher.ReleaseHeld(_sink);
-                if (w.ReturnCursor) _sink.MoveTo(cursor.X, cursor.Y);
+                actor.ReleaseHeld(_sink);
+                if (rule.ReturnCursor) _sink.MoveTo(cursor.X, cursor.Y);
                 foreach (var (r, keys) in held)
                     if (!r.IsStopping) foreach (var vk in keys) r.Down(_sink, vk);
                 foreach (var r in paused) r.Resume();
@@ -196,7 +228,7 @@ public sealed class PlaybackEngine
         }
     }
 
-    /// <summary>A run plus every non-watcher run it started, recursively.</summary>
+    /// <summary>A run plus every run it started, recursively.</summary>
     private IEnumerable<Run> Family(Run root)
     {
         var seen = new HashSet<Run>();
@@ -205,7 +237,7 @@ public sealed class PlaybackEngine
         while (queue.Count > 0)
         {
             var r = queue.Dequeue();
-            if (r.Macro.IsWatcher || !seen.Add(r)) continue;
+            if (!seen.Add(r)) continue;
             yield return r;
             foreach (var cid in r.ChildIds)
                 if (_runs.TryGetValue(cid, out var c)) queue.Enqueue(c);

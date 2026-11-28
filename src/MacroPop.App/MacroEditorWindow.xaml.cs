@@ -247,39 +247,33 @@ public partial class MacroEditorWindow : Window
         timer.Start();
     }
 
-    /// <summary>Live "now: #RRGGBB" line under the color watcher, so you can see if it would match.</summary>
+    /// <summary>Live "NOW: #RRGGBB" line on each rule, so you can see if it would run.</summary>
     private void ShowWatchedColor()
     {
-        if (_vm.Watcher is not { Enabled: true } w) { WatchNow.Text = ""; return; }
-        if (w.Mode != CoordinateMode.Absolute) { WatchNow.Text = "NOW: SHOWN FOR SCREEN COORDINATES ONLY"; return; }
-        int rgb = _pixels.GetPixel(w.X, w.Y);
-        bool valid = WaitForPixelStep.TryParseColor(w.Color, out var want);
-        bool match = valid && WaitForPixelStep.ColorsMatch(rgb, want, w.Tolerance);
-        WatchNow.Text = $"NOW: #{rgb:X6} · " + (!valid ? "COLOR MUST BE #RRGGBB" : match ? "MATCH" : "NO MATCH");
-        WatchNow.SetResourceReference(TextBlock.ForegroundProperty, match ? "Brush.Accent" : "Brush.Dim");
+        foreach (var r in _vm.Rules) r.ShowNow(_pixels.GetPixel);
     }
 
-    private void PickWatch_Click(object sender, RoutedEventArgs e)
+    private void AddRule_Click(object sender, RoutedEventArgs e) => _vm.AddRule();
+
+    private void DeleteRule_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.Watcher is not { } w) return;
+        if (sender is FrameworkElement { DataContext: ViewModels.RuleViewModel r }) _vm.DeleteRule(r);
+    }
+
+    private void PickRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
         _vm.Controller.Flash("Hold the cursor over the spot while the color shows · 3 s");
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
             var p = System.Windows.Forms.Cursor.Position;
-            w.X = p.X;
-            w.Y = p.Y;
-            w.Mode = CoordinateMode.Absolute;
-            w.Color = $"#{_pixels.GetPixel(p.X, p.Y):X6}";
-            _vm.Controller.Flash($"Watching {w.Color} @ {p.X},{p.Y}");
-            _vm.Edited();
-            Rebind();
+            r.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Rule: {r.Color} @ {p.X},{p.Y}");
         };
         timer.Start();
     }
-
-    private void Combine_Click(object sender, RoutedEventArgs e) => _vm.Combine();
 
     /// <summary>A Run macro step remembers the name of the macro it runs, for the steps list.</summary>
     private void RunMacroPick_Changed(object sender, SelectionChangedEventArgs e)

@@ -18,6 +18,31 @@ public sealed class AppConfig
     }
 
     /// <summary>Repairs invariants after loading: a Global profile exists, macros point at real profiles.</summary>
+    /// <summary>
+    /// A color watcher from the 1.5 preview becomes a rule. Linked to a main macro: the rule goes on the main macro
+    /// (its script is the watcher's steps) and the watcher stays as a plain macro. On its own: the rule goes on the
+    /// watcher itself, which then just waits until stopped.
+    /// </summary>
+    private static void MigrateWatcher(Macro m, Dictionary<string, Macro> byId)
+    {
+        if (m.Watcher is not { } w) return;
+        m.Watcher = null;
+        if (!w.Enabled) return;
+        var main = w.MainMacroId is { } id && id != m.Id && byId.TryGetValue(id, out var mm) ? mm : null;
+        var rule = new MacroRule
+        {
+            Name = m.Name,
+            X = w.X, Y = w.Y, Mode = w.Mode, Color = w.Color, Tolerance = w.Tolerance, CheckMs = w.PollMs,
+            Script = StepScript.Format(m.Steps, mid => byId.TryGetValue(mid, out var x) ? x.Name : null),
+            PauseMacro = main is not null,
+            ReturnCursor = w.ReturnCursor,
+        };
+        if (main is not null) { main.Rules.Add(rule); return; }
+        m.Rules.Add(rule);
+        m.Steps = new List<MacroStep> { new WaitStep { Ms = 1000 } };
+        m.Playback.LoopUntilStopped = true;
+    }
+
     public void Normalize()
     {
         Settings ??= new AppSettings();
@@ -61,11 +86,11 @@ public sealed class AppConfig
         var byId = Macros.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var m in Macros)
         {
+            m.Rules ??= new();
             foreach (var r in m.Steps.OfType<RunMacroStep>())
                 r.MacroName = byId.TryGetValue(r.MacroId ?? "", out var t) ? t.Name : "";
-            if (m.Watcher is { } w && (w.MainMacroId == m.Id || (w.MainMacroId is { } mid && !byId.ContainsKey(mid))))
-                w.MainMacroId = null;
         }
+        foreach (var m in Macros.ToList()) MigrateWatcher(m, byId);
         Settings.Popup.ItemCount = Math.Clamp(Settings.Popup.ItemCount, 5, 8);
     }
 

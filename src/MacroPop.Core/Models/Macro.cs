@@ -32,7 +32,10 @@ public sealed class Macro
     public string? Hotkey { get; set; }
     public PlaybackOptions Playback { get; set; } = new();
     public List<MacroStep> Steps { get; set; } = new();
-    /// <summary>Set and enabled: this macro is a color watcher and its steps are the fix it runs.</summary>
+    /// <summary>IF pixel THEN script rules, checked in the background while this macro runs.</summary>
+    public List<MacroRule> Rules { get; set; } = new();
+    /// <summary>Old (1.5 preview) color watcher; turned into a rule when the config loads.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ColorWatcher? Watcher { get; set; }
     public int UsageCount { get; set; }
     public DateTime? LastUsedUtc { get; set; }
@@ -42,9 +45,6 @@ public sealed class Macro
     public static string NewId() => Guid.NewGuid().ToString("N");
 
     /// <summary>Re-recorded and not played since: shown as "UPDATED" in the pop-up and the library.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsWatcher => Watcher is { Enabled: true };
-
     /// <summary>Library display only: 1 when this row shows as a part under a combined macro.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int ListDepth { get; set; }
@@ -79,6 +79,7 @@ public sealed class Macro
         copy.Playback = Playback.Clone();
         copy.Steps = Steps.Select(s => s.Clone()).ToList();
         copy.Watcher = Watcher?.Clone();
+        copy.Rules = Rules.Select(r => r.Clone()).ToList();
         if (newId)
         {
             copy.UsageCount = 0;

@@ -394,11 +394,11 @@ public sealed class MainViewModel : ObservableObject
             Raise(nameof(NoSelectedMacro));
             Raise(nameof(MacroModeOptions));
             Raise(nameof(SelectedMacroInfo));
-            RaiseWatcher();
+            LoadRules();
         }
     }
 
-    // ------------------------------------------------------------------ run macro / combine / color watcher
+    // ------------------------------------------------------------------ run macro / rules
 
     /// <summary>A macro in a drop-down; a null id is "none".</summary>
     public sealed record MacroChoice(string? Id, string Name)
@@ -407,7 +407,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Every macro, for "Run macro" steps, Combine and the watcher's main macro. The macro being edited is
+    /// Every macro, for "Run macro" steps. The macro being edited is
     /// included on purpose: a list without it goes stale when another macro is picked, and the drop-downs
     /// would then lose their value. Running itself is refused when the macro starts.
     /// </summary>
@@ -415,78 +415,48 @@ public sealed class MainViewModel : ObservableObject
         .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
         .Select(m => new MacroChoice(m.Id, m.Name)).ToList();
 
-    /// <summary>"None" plus the other macros, for the watcher's main macro.</summary>
-    public IReadOnlyList<MacroChoice> MainMacroChoices =>
-        new[] { new MacroChoice("", "(none: only run the fix)") }.Concat(OtherMacros).ToList();
+    /// <summary>Finds a macro id by name (for "run"/"start" lines in rule scripts).</summary>
+    public string? FindMacroIdByName(string name) =>
+        Config.Macros.FirstOrDefault(m => m.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
 
-    public ColorWatcher? Watcher => SelectedMacro?.Watcher;
+    /// <summary>The selected macro's IF pixel THEN script rules.</summary>
+    public ObservableCollection<RuleViewModel> Rules { get; } = new();
 
-    /// <summary>The watcher's main macro id for the drop-down, "" = none.</summary>
-    public string WatcherMainId
+    public bool HasRules => Rules.Count > 0;
+
+    private void LoadRules()
     {
-        get => Watcher?.MainMacroId ?? "";
-        set
-        {
-            // null comes from a drop-down whose list is being swapped; "" is the "(none)" choice.
-            if (value is null || Watcher is not { } w || value == SelectedMacro?.Id) return;
-            w.MainMacroId = value.Length == 0 ? null : value;
-            Edited();
-        }
-    }
-
-    public bool WatcherOn
-    {
-        get => SelectedMacro?.IsWatcher == true;
-        set
-        {
-            if (SelectedMacro is not { } m) return;
-            m.Watcher ??= new ColorWatcher();
-            m.Watcher.Enabled = value;
-            RaiseWatcher();
-            Edited();
-        }
-    }
-
-    private void RaiseWatcher()
-    {
-        Raise(nameof(Watcher));
-        Raise(nameof(WatcherOn));
-        Raise(nameof(WatcherMainId));
+        Rules.Clear();
+        if (SelectedMacro is { } m) foreach (var r in m.Rules) Rules.Add(new RuleViewModel(this, r));
+        Raise(nameof(HasRules));
         Raise(nameof(OtherMacros));
-        Raise(nameof(MainMacroChoices));
     }
 
-    private string? _combineWithId;
-    public string? CombineWithId
+    public void AddRule()
     {
-        get => _combineWithId;
-        set => Set(ref _combineWithId, value);
-    }
-
-    /// <summary>A new macro that runs the selected macro and the chosen one at the same time.</summary>
-    public void Combine()
-    {
-        if (SelectedMacro is not { } a || Config.FindMacro(CombineWithId) is not { } b || b == a) return;
-        var both = new Macro
+        if (SelectedMacro is not { } m) return;
+        var p = System.Windows.Forms.Cursor.Position;
+        var rule = new MacroRule
         {
-            Name = $"{a.Name} + {b.Name}",
-            Icon = "⧉",
-            ProfileId = a.ProfileId,
-            Order = NextOrder(),
-            Steps =
-            {
-                new RunMacroStep { MacroId = a.Id, MacroName = a.Name },
-                new RunMacroStep { MacroId = b.Id, MacroName = b.Name },
-            },
+            X = p.X, Y = p.Y,
+            Script = "# what to do when the color shows, one command per line\nclick\nwait 500",
         };
-        Config.Macros.Add(both);
-        Macros.Add(both);
-        CombineWithId = null;
-        RefreshLibrary();
-        SelectedMacro = both;
+        m.Rules.Add(rule);
+        Rules.Add(new RuleViewModel(this, rule));
+        Raise(nameof(HasRules));
         Edited();
-        Controller.Flash("⧉ Made " + both.Name);
     }
+
+    public void DeleteRule(RuleViewModel rule)
+    {
+        if (SelectedMacro is not { } m) return;
+        m.Rules.Remove(rule.Rule);
+        Rules.Remove(rule);
+        Raise(nameof(HasRules));
+        Edited();
+    }
+
+    public string ScriptHelp => StepScript.Help;
 
     public bool HasSelectedMacro => SelectedMacro is not null;
     public bool NoSelectedMacro => SelectedMacro is null;

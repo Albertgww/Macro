@@ -4,6 +4,7 @@
         xmlns:theme="clr-namespace:MacroPop.Overlay.Theme;assembly=MacroPop.Overlay"
         xmlns:ov="clr-namespace:MacroPop.Overlay;assembly=MacroPop.Overlay"
         xmlns:m="clr-namespace:MacroPop.Core.Models;assembly=MacroPop.Core"
+        xmlns:vm="clr-namespace:MacroPop.App.ViewModels"
         xmlns:c="clr-namespace:MacroPop.App.Controls"
         Title="Edit macro · Macro" Width="460" Height="740" ResizeMode="CanMinimize"
         Topmost="True"
@@ -385,63 +386,95 @@
                     </StackPanel>
                 </Border>
 
-                <!-- combine -->
-                <Border Style="{StaticResource Section}" Tag="Fold">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource HeadIcon}" Text="⧉" />
-                            <TextBlock Style="{StaticResource HeadText}" Text="COMBINE" />
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="MAKE A NEW MACRO THAT RUNS THIS ONE AND ANOTHER AT THE SAME TIME." />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="COMBINE" Margin="8,0,0,0" Click="Combine_Click"
-                                    ToolTip="Adds a new macro with two Run macro steps" />
-                            <ComboBox ItemsSource="{Binding OtherMacros}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                                      SelectedValue="{Binding CombineWithId}" MaxDropDownHeight="320" />
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- color watcher -->
+                <!-- rules: IF pixel THEN script -->
                 <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />
-                            <TextBlock Style="{StaticResource HeadText}" Text="COLOR WATCHER" />
+                            <TextBlock Style="{StaticResource HeadText}" Text="RULES" />
                         </StackPanel>
-                        <CheckBox Content="WATCH A SPOT ON THE SCREEN FOR A COLOR" Margin="0,12,0,0" IsChecked="{Binding WatcherOn}" />
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="WHEN THE COLOR APPEARS: PAUSE THE MAIN MACRO, RUN THIS MACRO'S STEPS, PUT THE CURSOR AND HELD KEYS BACK, CONTINUE." />
-                        <StackPanel Visibility="{Binding WatcherOn, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y" />
-                            <UniformGrid Columns="2">
-                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.X, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox Margin="4,0,0,0" Text="{Binding Watcher.Y, UpdateSourceTrigger=PropertyChanged}" />
-                            </UniformGrid>
-                            <TextBlock Style="{StaticResource Txt.Label}" Text="COLOR (#RRGGBB) / TOLERANCE (0-255)" />
-                            <UniformGrid Columns="2">
-                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.Color, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox Margin="4,0,0,0" Text="{Binding Watcher.Tolerance, UpdateSourceTrigger=PropertyChanged}" />
-                            </UniformGrid>
-                            <TextBlock Style="{StaticResource Txt.Label}" Text="CHECK EVERY (MS) / COORDINATES" />
-                            <UniformGrid Columns="2">
-                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.PollMs, UpdateSourceTrigger=PropertyChanged}" />
-                                <ComboBox Margin="4,0,0,0" ItemsSource="{Binding CoordinateModes}" SelectedItem="{Binding Watcher.Mode}" />
-                            </UniformGrid>
-                            <Button Content="PICK SPOT + COLOR IN 3 S" HorizontalAlignment="Left" Margin="0,10,0,0" Click="PickWatch_Click"
-                                    ToolTip="Click, then hold the mouse over the spot while the color shows. Position and color are filled in after 3 seconds." />
-                            <TextBlock x:Name="WatchNow" FontSize="11" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" />
-                            <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                       Text="MAIN MACRO (PAUSED WHILE FIXING; STARTING IT ALSO STARTS THIS WATCHER)" />
-                            <ComboBox ItemsSource="{Binding MainMacroChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                                      SelectedValue="{Binding WatcherMainId}" MaxDropDownHeight="320" />
-                            <CheckBox Content="PUT THE CURSOR BACK AFTERWARDS" Margin="0,10,0,0" IsChecked="{Binding Watcher.ReturnCursor}" />
-                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="THE SPOT MUST STAY VISIBLE. EXCLUSIVE FULL-SCREEN GAMES AND MINIMIZED OR COVERED WINDOWS CAN READ AS BLACK OR AN OLD COLOR. WINDOWED OR BORDERLESS WORKS." />
-                            <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                       Text="RUN THIS MACRO (OR ITS MAIN MACRO) TO START WATCHING. RUN IT AGAIN OR STOP ALL TO STOP." />
-                        </StackPanel>
+                                   Text="WHILE THIS MACRO RUNS, EACH RULE WATCHES ONE SPOT ON THE SCREEN (THE CURSOR DOES NOT NEED TO BE THERE). IF THE COLOR MATCHES, IT RUNS ITS SCRIPT." />
+                        <ItemsControl ItemsSource="{Binding Rules}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6"
+                                            Background="{DynamicResource Brush.Input}" Padding="10" Margin="0,8,0,0">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Danger}" Content="DELETE"
+                                                        Click="DeleteRule_Click" ToolTip="Remove this rule" />
+                                                <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Rule on or off" />
+                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
+                                                         ToolTip="Name (optional, shown when the rule runs)" />
+                                            </DockPanel>
+
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,10,0,0" Text="IF PIXEL" />
+                                            <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y / COORDINATES" />
+                                            <UniformGrid Columns="3">
+                                                <TextBox Margin="0,0,4,0" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Margin="4,0,4,0" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" />
+                                                <ComboBox Margin="4,0,0,0" ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          SelectedItem="{Binding Mode}" />
+                                            </UniformGrid>
+                                            <TextBlock Style="{StaticResource Txt.Label}" Text="IS / IS NOT · COLOR (#RRGGBB) · TOLERANCE (0-255)" />
+                                            <UniformGrid Columns="3">
+                                                <ComboBox Margin="0,0,4,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Not}" />
+                                                <TextBox Margin="4,0,4,0" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Margin="4,0,0,0" Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" />
+                                            </UniformGrid>
+                                            <DockPanel Margin="0,8,0,0">
+                                                <Button DockPanel.Dock="Left" Content="PICK SPOT + COLOR IN 3 S" Click="PickRule_Click" Margin="0,0,10,0"
+                                                        ToolTip="Click, then hold the mouse over the spot while the color shows. Position and color are filled in after 3 seconds." />
+                                                <TextBlock Text="{Binding Now}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding NowMatch}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DockPanel>
+
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,12,0,0" Text="THEN RUN" />
+                                            <TextBox Text="{Binding Script, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                                                     FontFamily="Consolas" FontSize="12.5" MinHeight="90" MaxHeight="260" TextWrapping="NoWrap"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,4,0,0"
+                                                     ToolTip="One command per line. # starts a comment." />
+                                            <TextBlock Text="{Binding ScriptErrors}" Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock FontSize="10.5" Foreground="{DynamicResource Brush.Dim}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Text="{Binding DataContext.ScriptHelp, RelativeSource={RelativeSource AncestorType=Window}}" />
+
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,12,0,0" Text="OPTIONS" />
+                                            <CheckBox Content="PAUSE THE MACRO WHILE THE SCRIPT RUNS" Margin="0,6,0,0" IsChecked="{Binding PauseMacro}"
+                                                      ToolTip="Off: the script runs at the same time as the macro" />
+                                            <CheckBox Content="PUT THE CURSOR BACK AFTERWARDS" Margin="0,6,0,0" IsChecked="{Binding ReturnCursor}" />
+                                            <TextBlock Style="{StaticResource Txt.Label}" Text="RUN IT · CHECK EVERY (MS)" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <ComboBox Margin="0,0,4,0" ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Repeat}" />
+                                                <TextBox Grid.Column="1" Margin="4,0,0,0" Text="{Binding CheckMs, UpdateSourceTrigger=PropertyChanged}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="+ ADD RULE" HorizontalAlignment="Left" Margin="0,10,0,0" Click="AddRule_Click"
+                                ToolTip="New rule watching the spot under the cursor" />
+                        <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}"
+                                   Text="THE SPOT MUST STAY VISIBLE. EXCLUSIVE FULL-SCREEN GAMES AND MINIMIZED OR COVERED WINDOWS CAN READ AS BLACK OR AN OLD COLOR. WINDOWED OR BORDERLESS WORKS." />
                     </StackPanel>
                 </Border>
             </StackPanel>

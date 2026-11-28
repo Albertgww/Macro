@@ -37,9 +37,7 @@ public static class PopupMenuBuilder
             if (entries.Count >= budget) break;
             var m = config.FindMacro(id);
             if (m is null) continue;
-            entries.Add(m.IsWatcher
-                ? new PopupEntry(PopupEntryKind.Stop, "Stop watching " + m.Name, "◉", m.Id, "running")
-                : new PopupEntry(PopupEntryKind.Stop, "Stop " + m.Name, "■", m.Id, "running"));
+            entries.Add(new PopupEntry(PopupEntryKind.Stop, "Stop " + m.Name, "■", m.Id, "running"));
         }
 
         var running = runningIds.ToHashSet();

@@ -1,10 +1,6 @@
 namespace MacroPop.Core.Models;
 
-/// <summary>
-/// Turns a macro into a color watcher: while it runs, it reads one screen pixel (the cursor does not need to be
-/// there). Each time the color appears, it pauses the main macro, runs its own steps, puts the cursor and held keys
-/// back, and lets the main macro continue.
-/// </summary>
+/// <summary>Old (1.5 preview) color watcher, kept only to read older configs; see <see cref="MacroRule"/>.</summary>
 public sealed class ColorWatcher
 {
     public bool Enabled { get; set; }
