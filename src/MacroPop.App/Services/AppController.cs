@@ -67,6 +67,18 @@ public sealed class AppController : IDisposable
 
         Engine.RunningChanged += () => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Engine.MacroFailed += (m, ex) => _ui.BeginInvoke(() => Flash($"{m.Name}: {ex.Message}", danger: true));
+        Engine.WatcherFired += m => _ui.BeginInvoke(() => Flash("◉ " + m.Name + ": color seen"));
+        // Read from playback threads; a snapshot keeps a list edit on the UI thread from breaking a lookup.
+        Engine.ResolveMacro = id =>
+        {
+            try { return Config.Macros.ToArray().FirstOrDefault(m => m.Id == id); }
+            catch (InvalidOperationException) { return null; }
+        };
+        Engine.LinkedWatchers = id =>
+        {
+            try { return Config.Macros.ToArray().Where(m => m.IsWatcher && m.Watcher!.MainMacroId == id).ToList(); }
+            catch (InvalidOperationException) { return new List<Macro>(); }
+        };
     }
 
     public AppConfig Config { get; }
@@ -502,7 +514,7 @@ public sealed class AppController : IDisposable
         if (Engine.IsRunning(macro.Id))
         {
             Engine.Stop(macro.Id);
-            Flash("■ Stopped " + macro.Name, danger: true);
+            Flash((macro.IsWatcher ? "■ Stopped watching: " : "■ Stopped ") + macro.Name, danger: true);
             return;
         }
         if (_suspended) { Flash("Hooks paused", danger: true); return; }
@@ -511,7 +523,7 @@ public sealed class AppController : IDisposable
         macro.LastUsedUtc = DateTime.UtcNow;
         Func<bool>? isHeld = heldVk > 0 ? () => _hooks.IsPhysicallyDown(heldVk) : null;
         Engine.Start(macro, isHeld);
-        Flash("▶ " + macro.Name);
+        Flash(macro.IsWatcher ? "◉ Watching for the color: " + macro.Name : "▶ " + macro.Name);
         MarkDirty();
         ConfigChangedExternally?.Invoke();
     }

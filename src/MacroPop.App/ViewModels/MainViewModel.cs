@@ -351,7 +351,94 @@ public sealed class MainViewModel : ObservableObject
             Raise(nameof(NoSelectedMacro));
             Raise(nameof(MacroModeOptions));
             Raise(nameof(SelectedMacroInfo));
+            RaiseWatcher();
         }
+    }
+
+    // ------------------------------------------------------------------ run macro / combine / color watcher
+
+    /// <summary>A macro in a drop-down; a null id is "none".</summary>
+    public sealed record MacroChoice(string? Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    /// <summary>Every macro except the one being edited, for "Run macro" steps and Combine.</summary>
+    public IReadOnlyList<MacroChoice> OtherMacros => Config.Macros
+        .Where(m => m.Id != SelectedMacro?.Id)
+        .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
+        .Select(m => new MacroChoice(m.Id, m.Name)).ToList();
+
+    /// <summary>"None" plus the other macros, for the watcher's main macro.</summary>
+    public IReadOnlyList<MacroChoice> MainMacroChoices =>
+        new[] { new MacroChoice("", "(none: only run the fix)") }.Concat(OtherMacros).ToList();
+
+    public ColorWatcher? Watcher => SelectedMacro?.Watcher;
+
+    /// <summary>The watcher's main macro id for the drop-down, "" = none.</summary>
+    public string WatcherMainId
+    {
+        get => Watcher?.MainMacroId ?? "";
+        set
+        {
+            if (Watcher is not { } w) return;
+            w.MainMacroId = string.IsNullOrEmpty(value) ? null : value;
+            Edited();
+        }
+    }
+
+    public bool WatcherOn
+    {
+        get => SelectedMacro?.IsWatcher == true;
+        set
+        {
+            if (SelectedMacro is not { } m) return;
+            m.Watcher ??= new ColorWatcher();
+            m.Watcher.Enabled = value;
+            RaiseWatcher();
+            Edited();
+        }
+    }
+
+    private void RaiseWatcher()
+    {
+        Raise(nameof(Watcher));
+        Raise(nameof(WatcherOn));
+        Raise(nameof(WatcherMainId));
+        Raise(nameof(OtherMacros));
+        Raise(nameof(MainMacroChoices));
+    }
+
+    private string? _combineWithId;
+    public string? CombineWithId
+    {
+        get => _combineWithId;
+        set => Set(ref _combineWithId, value);
+    }
+
+    /// <summary>A new macro that runs the selected macro and the chosen one at the same time.</summary>
+    public void Combine()
+    {
+        if (SelectedMacro is not { } a || Config.FindMacro(CombineWithId) is not { } b) return;
+        var both = new Macro
+        {
+            Name = $"{a.Name} + {b.Name}",
+            Icon = "⧉",
+            ProfileId = a.ProfileId,
+            Order = NextOrder(),
+            Steps =
+            {
+                new RunMacroStep { MacroId = a.Id, MacroName = a.Name },
+                new RunMacroStep { MacroId = b.Id, MacroName = b.Name },
+            },
+        };
+        Config.Macros.Add(both);
+        Macros.Add(both);
+        CombineWithId = null;
+        RefreshLibrary();
+        SelectedMacro = both;
+        Edited();
+        Controller.Flash("⧉ Made " + both.Name);
     }
 
     public bool HasSelectedMacro => SelectedMacro is not null;
@@ -986,6 +1073,8 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Called after edits settle: refresh list texts that are not change-notified.</summary>
     public void RefreshDisplays()
     {
+        foreach (var r in Config.Macros.SelectMany(m => m.Steps).OfType<RunMacroStep>())
+            r.MacroName = Config.FindMacro(r.MacroId)?.Name ?? "";
         RefreshLibrary();
         RefreshGroups();
         Raise(nameof(SelectedMacroInfo));

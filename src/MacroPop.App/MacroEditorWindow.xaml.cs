@@ -23,6 +23,8 @@ public partial class MacroEditorWindow : Window
     private readonly MainViewModel _vm;
     private readonly DispatcherTimer _refreshTimer;
     private bool _refreshing;
+    private readonly DispatcherTimer _watchTimer;
+    private readonly Input.InputSender _pixels = new();
 
     private MacroEditorWindow(MainViewModel vm)
     {
@@ -36,6 +38,9 @@ public partial class MacroEditorWindow : Window
         AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, e) => OnEdited(e.OriginalSource)));
         AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => OnEdited(e.OriginalSource)));
         AddHandler(LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) => { if (e.OriginalSource is TextBox) OnEdited(e.OriginalSource); }));
+
+        _watchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => ShowWatchedColor(), Dispatcher);
+        Closed += (_, _) => _watchTimer.Stop();
 
         vm.StepsDisplayChanged += OnStepsDisplayChanged;
         vm.PropertyChanged += OnVmChanged;
@@ -239,6 +244,50 @@ public partial class MacroEditorWindow : Window
             StepList.Items.Refresh();
         };
         timer.Start();
+    }
+
+    /// <summary>Live "now: #RRGGBB" line under the color watcher, so you can see if it would match.</summary>
+    private void ShowWatchedColor()
+    {
+        if (_vm.Watcher is not { Enabled: true } w) { WatchNow.Text = ""; return; }
+        if (w.Mode != CoordinateMode.Absolute) { WatchNow.Text = "NOW: SHOWN FOR SCREEN COORDINATES ONLY"; return; }
+        int rgb = _pixels.GetPixel(w.X, w.Y);
+        bool valid = WaitForPixelStep.TryParseColor(w.Color, out var want);
+        bool match = valid && WaitForPixelStep.ColorsMatch(rgb, want, w.Tolerance);
+        WatchNow.Text = $"NOW: #{rgb:X6} · " + (!valid ? "COLOR MUST BE #RRGGBB" : match ? "MATCH" : "NO MATCH");
+        WatchNow.SetResourceReference(TextBlock.ForegroundProperty, match ? "Brush.Accent" : "Brush.Dim");
+    }
+
+    private void PickWatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Watcher is not { } w) return;
+        _vm.Controller.Flash("Hold the cursor over the spot while the color shows · 3 s");
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            var p = System.Windows.Forms.Cursor.Position;
+            w.X = p.X;
+            w.Y = p.Y;
+            w.Mode = CoordinateMode.Absolute;
+            w.Color = $"#{_pixels.GetPixel(p.X, p.Y):X6}";
+            _vm.Controller.Flash($"Watching {w.Color} @ {p.X},{p.Y}");
+            _vm.Edited();
+            Rebind();
+        };
+        timer.Start();
+    }
+
+    private void Combine_Click(object sender, RoutedEventArgs e) => _vm.Combine();
+
+    /// <summary>A Run macro step remembers the name of the macro it runs, for the steps list.</summary>
+    private void RunMacroPick_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: RunMacroStep step, SelectedItem: MainViewModel.MacroChoice c })
+        {
+            step.MacroName = c.Name;
+            StepList.Items.Refresh();
+        }
     }
 
     private void PickPosition_Click(object sender, RoutedEventArgs e)

@@ -105,6 +105,18 @@
                 </StackPanel>
             </DataTemplate>
 
+            <DataTemplate DataType="{x:Type m:RunMacroStep}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Txt.Label}" Text="MACRO TO RUN" />
+                    <ComboBox ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
+                              DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding MacroId}"
+                              SelectionChanged="RunMacroPick_Changed" MaxDropDownHeight="320" />
+                    <CheckBox Content="WAIT UNTIL IT IS DONE" Margin="0,10,0,0" IsChecked="{Binding Wait}" />
+                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                               Text="NOT WAITING = IT RUNS AT THE SAME TIME AS THE NEXT STEPS. STOPPING THIS MACRO STOPS IT TOO." />
+                </StackPanel>
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type m:ScrollStep}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap" Text="DELTA (120 = 1 NOTCH UP, -120 = DOWN)" />
@@ -370,6 +382,66 @@
                                   ToolTip="Keeps looping while the macro's direct hotkey is held down." />
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
                                    Text="RUN AGAIN TO STOP." />
+                    </StackPanel>
+                </Border>
+
+                <!-- combine -->
+                <Border Style="{StaticResource Section}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource HeadIcon}" Text="⧉" />
+                            <TextBlock Style="{StaticResource HeadText}" Text="COMBINE" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                                   Text="MAKE A NEW MACRO THAT RUNS THIS ONE AND ANOTHER AT THE SAME TIME." />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="COMBINE" Margin="8,0,0,0" Click="Combine_Click"
+                                    ToolTip="Adds a new macro with two Run macro steps" />
+                            <ComboBox ItemsSource="{Binding OtherMacros}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                      SelectedValue="{Binding CombineWithId}" MaxDropDownHeight="320" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- color watcher -->
+                <Border Style="{StaticResource Section}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />
+                            <TextBlock Style="{StaticResource HeadText}" Text="COLOR WATCHER" />
+                        </StackPanel>
+                        <CheckBox Content="WATCH A SPOT ON THE SCREEN FOR A COLOR" Margin="0,12,0,0" IsChecked="{Binding WatcherOn}" />
+                        <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                                   Text="WHEN THE COLOR APPEARS: PAUSE THE MAIN MACRO, RUN THIS MACRO'S STEPS, PUT THE CURSOR AND HELD KEYS BACK, CONTINUE." />
+                        <StackPanel Visibility="{Binding WatcherOn, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y" />
+                            <UniformGrid Columns="2">
+                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.X, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Margin="4,0,0,0" Text="{Binding Watcher.Y, UpdateSourceTrigger=PropertyChanged}" />
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="COLOR (#RRGGBB) / TOLERANCE (0-255)" />
+                            <UniformGrid Columns="2">
+                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.Color, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Margin="4,0,0,0" Text="{Binding Watcher.Tolerance, UpdateSourceTrigger=PropertyChanged}" />
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="CHECK EVERY (MS) / COORDINATES" />
+                            <UniformGrid Columns="2">
+                                <TextBox Margin="0,0,4,0" Text="{Binding Watcher.PollMs, UpdateSourceTrigger=PropertyChanged}" />
+                                <ComboBox Margin="4,0,0,0" ItemsSource="{Binding CoordinateModes}" SelectedItem="{Binding Watcher.Mode}" />
+                            </UniformGrid>
+                            <Button Content="PICK SPOT + COLOR IN 3 S" HorizontalAlignment="Left" Margin="0,10,0,0" Click="PickWatch_Click"
+                                    ToolTip="Click, then hold the mouse over the spot while the color shows. Position and color are filled in after 3 seconds." />
+                            <TextBlock x:Name="WatchNow" FontSize="11" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" />
+                            <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                                       Text="MAIN MACRO (PAUSED WHILE FIXING; STARTING IT ALSO STARTS THIS WATCHER)" />
+                            <ComboBox ItemsSource="{Binding MainMacroChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                      SelectedValue="{Binding WatcherMainId}" MaxDropDownHeight="320" />
+                            <CheckBox Content="PUT THE CURSOR BACK AFTERWARDS" Margin="0,10,0,0" IsChecked="{Binding Watcher.ReturnCursor}" />
+                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Text="THE SPOT MUST STAY VISIBLE. EXCLUSIVE FULL-SCREEN GAMES AND MINIMIZED OR COVERED WINDOWS CAN READ AS BLACK OR AN OLD COLOR. WINDOWED OR BORDERLESS WORKS." />
+                            <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
+                                       Text="RUN THIS MACRO (OR ITS MAIN MACRO) TO START WATCHING. RUN IT AGAIN OR STOP ALL TO STOP." />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

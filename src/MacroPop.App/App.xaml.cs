@@ -107,7 +107,7 @@ public partial class App : Application
         vm.EditRequested += (macro, focusName) => MacroEditorWindow.Open(vm, macro, focusName);
 
         _tray = new TrayIcon(OpenWindow, _controller.ToggleSuspended, _controller.StopAll, ExitApp);
-        _controller.StateChanged += () => _tray.Update(_controller.AnyRunning, _controller.IsRecording, _controller.IsSuspended);
+        _controller.StateChanged += () => _tray.Update(_controller.AnyRunning, _controller.IsRecording, _controller.IsSuspended, _controller.Engine.AnyWatching);
         _controller.Notify += _tray.ShowMessage;
 
         if (!e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))

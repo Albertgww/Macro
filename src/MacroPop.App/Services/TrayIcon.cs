@@ -49,10 +49,11 @@ public sealed class TrayIcon : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
     }
 
-    public void Update(bool running, bool recording, bool paused)
+    public void Update(bool running, bool recording, bool paused, bool watching = false)
     {
         _icon.Icon = paused ? _paused : running || recording ? _running : _idle;
-        _icon.Text = paused ? "Macro · paused" : recording ? "Macro · recording" : running ? "Macro · running" : "Macro";
+        _icon.Text = paused ? "Macro · paused" : recording ? "Macro · recording"
+            : watching ? "Macro · watching a color" : running ? "Macro · running" : "Macro";
         _pauseItem.Checked = paused;
     }
 

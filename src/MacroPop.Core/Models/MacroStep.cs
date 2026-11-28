@@ -33,6 +33,7 @@ public enum CoordinateMode
 [JsonDerivedType(typeof(WaitStep), "wait")]
 [JsonDerivedType(typeof(WaitForKeyStep), "waitKey")]
 [JsonDerivedType(typeof(WaitForPixelStep), "waitPixel")]
+[JsonDerivedType(typeof(RunMacroStep), "run")]
 public abstract class MacroStep
 {
     [JsonIgnore] public abstract string Kind { get; }
@@ -52,7 +53,7 @@ public abstract class MacroStep
     public virtual MacroStep Clone() => (MacroStep)MemberwiseClone();
 
     public static IReadOnlyList<string> AllKinds { get; } =
-        new[] { "Key", "Text", "Mouse Click", "Mouse Move", "Scroll", "Wait", "Wait for key", "Wait for pixel" };
+        new[] { "Key", "Text", "Mouse Click", "Mouse Move", "Scroll", "Wait", "Wait for key", "Wait for pixel", "Run macro" };
 
     public static MacroStep Create(string kind) => kind switch
     {
@@ -64,6 +65,7 @@ public abstract class MacroStep
         "Wait" => new WaitStep(),
         "Wait for key" => new WaitForKeyStep(),
         "Wait for pixel" => new WaitForPixelStep(),
+        "Run macro" => new RunMacroStep(),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown step kind"),
     };
 }
@@ -205,6 +207,20 @@ public sealed class MousePathStep : MacroStep
         }
         return result ?? steps;
     }
+}
+
+/// <summary>Starts another macro. Not waiting = both run at the same time.</summary>
+public sealed class RunMacroStep : MacroStep
+{
+    public string MacroId { get; set; } = "";
+    /// <summary>Name shown in the editor; kept in sync with the macro when the config loads.</summary>
+    public string MacroName { get; set; } = "";
+    /// <summary>Wait until that macro is done before the next step.</summary>
+    public bool Wait { get; set; }
+
+    public override string Kind => "Run macro";
+    public override string Describe() =>
+        $"RUN      {(MacroName.Length > 0 ? MacroName : "(pick a macro)")}{(Wait ? " (wait)" : " (same time)")}";
 }
 
 public sealed class ScrollStep : MacroStep

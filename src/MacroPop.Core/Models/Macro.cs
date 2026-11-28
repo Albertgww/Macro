@@ -32,6 +32,8 @@ public sealed class Macro
     public string? Hotkey { get; set; }
     public PlaybackOptions Playback { get; set; } = new();
     public List<MacroStep> Steps { get; set; } = new();
+    /// <summary>Set and enabled: this macro is a color watcher and its steps are the fix it runs.</summary>
+    public ColorWatcher? Watcher { get; set; }
     public int UsageCount { get; set; }
     public DateTime? LastUsedUtc { get; set; }
     /// <summary>When the steps were last replaced by a new recording.</summary>
@@ -40,6 +42,9 @@ public sealed class Macro
     public static string NewId() => Guid.NewGuid().ToString("N");
 
     /// <summary>Re-recorded and not played since: shown as "UPDATED" in the pop-up and the library.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsWatcher => Watcher is { Enabled: true };
+
     [System.Text.Json.Serialization.JsonIgnore]
     public bool RecentlyUpdated => UpdatedUtc is { } u && (LastUsedUtc is null || LastUsedUtc < u);
 
@@ -66,6 +71,7 @@ public sealed class Macro
         copy.Tags = new List<string>(Tags);
         copy.Playback = Playback.Clone();
         copy.Steps = Steps.Select(s => s.Clone()).ToList();
+        copy.Watcher = Watcher?.Clone();
         if (newId)
         {
             copy.UsageCount = 0;

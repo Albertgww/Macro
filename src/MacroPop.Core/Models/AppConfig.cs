@@ -57,6 +57,15 @@ public sealed class AppConfig
             m.Playback ??= new();
             if (!ids.Contains(m.ProfileId)) m.ProfileId = Profile.GlobalId;
         }
+        // Run macro steps show the current name; a watcher never pauses itself or a deleted macro.
+        var byId = Macros.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
+        foreach (var m in Macros)
+        {
+            foreach (var r in m.Steps.OfType<RunMacroStep>())
+                r.MacroName = byId.TryGetValue(r.MacroId ?? "", out var t) ? t.Name : "";
+            if (m.Watcher is { } w && (w.MainMacroId == m.Id || (w.MainMacroId is { } mid && !byId.ContainsKey(mid))))
+                w.MainMacroId = null;
+        }
         Settings.Popup.ItemCount = Math.Clamp(Settings.Popup.ItemCount, 5, 8);
     }
 
