@@ -386,7 +386,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- rules: IF pixel THEN script -->
+                <!-- rules: WHEN a spot shows a color, DO these steps -->
                 <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
@@ -394,39 +394,44 @@
                             <TextBlock Style="{StaticResource HeadText}" Text="RULES" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                                   Text="WHILE THIS MACRO RUNS, EACH RULE WATCHES ONE SPOT ON THE SCREEN (THE CURSOR DOES NOT NEED TO BE THERE). IF THE COLOR MATCHES, IT RUNS ITS SCRIPT." />
+                                   Text="WHILE THIS MACRO RUNS, A RULE KEEPS AN EYE ON ONE SPOT OF THE SCREEN. WHEN THE SPOT SHOWS THE COLOR, THE RULE DOES ITS STEPS." />
                         <ItemsControl ItemsSource="{Binding Rules}" Margin="0,4,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6"
                                             Background="{DynamicResource Brush.Input}" Padding="10" Margin="0,8,0,0">
                                         <StackPanel>
+                                            <!-- name -->
                                             <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Danger}" Content="DELETE"
-                                                        Click="DeleteRule_Click" ToolTip="Remove this rule" />
-                                                <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Rule on or off" />
-                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                                         ToolTip="Name (optional, shown when the rule runs)" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource RowChip}" Tag="{DynamicResource Brush.Danger}" Content="✕"
+                                                        Click="DeleteRule_Click" ToolTip="Delete this rule" />
+                                                <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Rule on / off" />
+                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="A name for this rule, e.g. Level up" />
                                             </DockPanel>
 
-                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,10,0,0" Text="IF PIXEL" />
-                                            <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y / COORDINATES" />
-                                            <UniformGrid Columns="3">
-                                                <TextBox Margin="0,0,4,0" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBox Margin="4,0,4,0" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" />
-                                                <ComboBox Margin="4,0,0,0" ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                          SelectedItem="{Binding Mode}" />
-                                            </UniformGrid>
-                                            <TextBlock Style="{StaticResource Txt.Label}" Text="IS / IS NOT · COLOR (#RRGGBB) · TOLERANCE (0-255)" />
-                                            <UniformGrid Columns="3">
-                                                <ComboBox Margin="0,0,4,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
-                                                          SelectedValuePath="Value" SelectedValue="{Binding Not}" />
-                                                <TextBox Margin="4,0,4,0" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBox Margin="4,0,0,0" Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" />
-                                            </UniformGrid>
-                                            <DockPanel Margin="0,8,0,0">
-                                                <Button DockPanel.Dock="Left" Content="PICK SPOT + COLOR IN 3 S" Click="PickRule_Click" Margin="0,0,10,0"
-                                                        ToolTip="Click, then hold the mouse over the spot while the color shows. Position and color are filled in after 3 seconds." />
+                                            <!-- 1. WHEN -->
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,12,0,4" Text="1. WHEN THIS SPOT" />
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Left" Content="◎ PICK" Click="PickRule_Click" Margin="0,0,8,0"
+                                                        ToolTip="Click, then hold the mouse over the spot while the color is on screen. After 3 seconds the spot and its color are filled in." />
+                                                <TextBlock DockPanel.Dock="Left" Text="X" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="0,0,4,0" />
+                                                <TextBox DockPanel.Dock="Left" Width="58" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock DockPanel.Dock="Left" Text="Y" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="8,0,4,0" />
+                                                <TextBox DockPanel.Dock="Left" Width="58" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" />
+                                                <Border />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,6,0,0">
+                                                <ComboBox DockPanel.Dock="Left" Width="160" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Not}" Margin="0,0,8,0" />
+                                                <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="4" BorderThickness="1" Margin="0,0,6,0"
+                                                        BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding Color, Converter={StaticResource ColorBrush}}"
+                                                        ToolTip="The color it looks for" />
+                                                <TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" ToolTip="Color as #RRGGBB" />
+                                            </DockPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <Border Width="14" Height="14" CornerRadius="3" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                        BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding NowColor, Converter={StaticResource ColorBrush}}" />
                                                 <TextBlock Text="{Binding Now}" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
@@ -439,39 +444,55 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                            </DockPanel>
+                                            </StackPanel>
 
-                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,12,0,0" Text="THEN RUN" />
+                                            <!-- 2. DO THIS -->
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,14,0,4" Text="2. DO THIS (ONE STEP PER LINE)" />
                                             <TextBox Text="{Binding Script, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
-                                                     FontFamily="Consolas" FontSize="12.5" MinHeight="90" MaxHeight="260" TextWrapping="NoWrap"
-                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,4,0,0"
-                                                     ToolTip="One command per line. # starts a comment." />
+                                                     FontFamily="Consolas" FontSize="13" MinHeight="96" MaxHeight="260" TextWrapping="NoWrap"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                     ToolTip="Type here, or add steps with the bar below" />
                                             <TextBlock Text="{Binding ScriptErrors}" Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
                                                        Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock FontSize="10.5" Foreground="{DynamicResource Brush.Dim}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                       Text="{Binding DataContext.ScriptHelp, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                            <DockPanel Margin="0,6,0,0">
+                                                <Button DockPanel.Dock="Right" Content="+ ADD" Margin="6,0,0,0" Click="AddStep_Click"
+                                                        ToolTip="Add this step at the end. Mouse steps: hold the mouse on the spot for 3 seconds." />
+                                                <ComboBox DockPanel.Dock="Right" Width="130" Margin="6,0,0,0" MaxDropDownHeight="320"
+                                                          Visibility="{Binding AddNeedsMacro, Converter={StaticResource BoolToVis}}"
+                                                          ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding AddMacro}" />
+                                                <ComboBox ItemsSource="{x:Static vm:RuleViewModel.StepKinds}" DisplayMemberPath="Name"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding AddKind}" MaxDropDownHeight="400" />
+                                            </DockPanel>
 
-                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,12,0,0" Text="OPTIONS" />
-                                            <CheckBox Content="PAUSE THE MACRO WHILE THE SCRIPT RUNS" Margin="0,6,0,0" IsChecked="{Binding PauseMacro}"
-                                                      ToolTip="Off: the script runs at the same time as the macro" />
-                                            <CheckBox Content="PUT THE CURSOR BACK AFTERWARDS" Margin="0,6,0,0" IsChecked="{Binding ReturnCursor}" />
-                                            <TextBlock Style="{StaticResource Txt.Label}" Text="RUN IT · CHECK EVERY (MS)" />
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="2*" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <ComboBox Margin="0,0,4,0" ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
+                                            <!-- 3. OPTIONS -->
+                                            <TextBlock Style="{StaticResource Txt.Accent}" FontWeight="SemiBold" Margin="0,14,0,4" Text="3. OPTIONS" />
+                                            <CheckBox Content="Pause the macro while doing this" Margin="0,2,0,0" IsChecked="{Binding PauseMacro}"
+                                                      ToolTip="Off: the steps run at the same time as the macro" />
+                                            <CheckBox Content="Put the mouse back where it was" Margin="0,6,0,0" IsChecked="{Binding ReturnCursor}" />
+                                            <DockPanel Margin="0,8,0,0">
+                                                <TextBlock DockPanel.Dock="Left" Text="Do it" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <ComboBox ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
                                                           SelectedValuePath="Value" SelectedValue="{Binding Repeat}" />
-                                                <TextBox Grid.Column="1" Margin="4,0,0,0" Text="{Binding CheckMs, UpdateSourceTrigger=PropertyChanged}" />
-                                            </Grid>
+                                            </DockPanel>
+                                            <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}">
+                                                <StackPanel Margin="0,6,0,0">
+                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="HOW CLOSE THE COLOR MUST BE (0 = EXACT, 255 = ANY)" />
+                                                    <TextBox Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="LOOK AT THE SPOT EVERY (MS)" />
+                                                    <TextBox Text="{Binding CheckMs, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y ARE COUNTED FROM" />
+                                                    <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              SelectedItem="{Binding Mode}" />
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <Button Content="+ ADD RULE" HorizontalAlignment="Left" Margin="0,10,0,0" Click="AddRule_Click"
-                                ToolTip="New rule watching the spot under the cursor" />
+                                ToolTip="New rule watching the spot under the mouse" />
                         <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}"
                                    Text="THE SPOT MUST STAY VISIBLE. EXCLUSIVE FULL-SCREEN GAMES AND MINIMIZED OR COVERED WINDOWS CAN READ AS BLACK OR AN OLD COLOR. WINDOWED OR BORDERLESS WORKS." />

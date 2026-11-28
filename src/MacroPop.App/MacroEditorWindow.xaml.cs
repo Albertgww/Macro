@@ -247,7 +247,7 @@ public partial class MacroEditorWindow : Window
         timer.Start();
     }
 
-    /// <summary>Live "NOW: #RRGGBB" line on each rule, so you can see if it would run.</summary>
+    /// <summary>Live "Right now: #RRGGBB" line on each rule, so you can see if it would run.</summary>
     private void ShowWatchedColor()
     {
         foreach (var r in _vm.Rules) r.ShowNow(_pixels.GetPixel);
@@ -260,19 +260,38 @@ public partial class MacroEditorWindow : Window
         if (sender is FrameworkElement { DataContext: ViewModels.RuleViewModel r }) _vm.DeleteRule(r);
     }
 
-    private void PickRule_Click(object sender, RoutedEventArgs e)
+    /// <summary>Wait 3 s so the user can put the mouse over the spot, then hand them the cursor position.</summary>
+    private void AfterThreeSeconds(string hint, Action<System.Drawing.Point> done)
     {
-        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
-        _vm.Controller.Flash("Hold the cursor over the spot while the color shows · 3 s");
+        _vm.Controller.Flash(hint);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            var p = System.Windows.Forms.Cursor.Position;
-            r.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
-            _vm.Controller.Flash($"Rule: {r.Color} @ {p.X},{p.Y}");
+            done(System.Windows.Forms.Cursor.Position);
         };
         timer.Start();
+    }
+
+    private void PickRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
+        AfterThreeSeconds("Hold the mouse over the spot while the color shows · 3 s", p =>
+        {
+            r.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Rule: {r.Color} @ {p.X},{p.Y}");
+        });
+    }
+
+    private void AddStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
+        if (!r.AddNeedsSpot) { r.AppendLine(r.NewLine()); return; }
+        AfterThreeSeconds("Hold the mouse on the spot · 3 s", p =>
+        {
+            r.AppendLine(r.NewLine((p.X, p.Y)));
+            _vm.Controller.Flash($"Added: {p.X},{p.Y}");
+        });
     }
 
     /// <summary>A Run macro step remembers the name of the macro it runs, for the steps list.</summary>

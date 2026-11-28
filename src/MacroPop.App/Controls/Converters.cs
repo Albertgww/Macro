@@ -58,3 +58,19 @@ public sealed class DepthIndentConverter : System.Windows.Data.IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>"#RRGGBB" text to a brush, for color swatches; anything else is transparent.</summary>
+public sealed class ColorTextToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is string s && MacroPop.Core.Models.WaitForPixelStep.TryParseColor(s, out var rgb))
+        {
+            var b = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            b.Freeze();
+            return b;
+        }
+        return System.Windows.Media.Brushes.Transparent;
+    }
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}

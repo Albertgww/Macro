@@ -439,7 +439,7 @@ public sealed class MainViewModel : ObservableObject
         var rule = new MacroRule
         {
             X = p.X, Y = p.Y,
-            Script = "# what to do when the color shows, one command per line\nclick\nwait 500",
+            Script = "click\nwait 500",
         };
         m.Rules.Add(rule);
         Rules.Add(new RuleViewModel(this, rule));
@@ -455,8 +455,6 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(HasRules));
         Edited();
     }
-
-    public string ScriptHelp => StepScript.Help;
 
     public bool HasSelectedMacro => SelectedMacro is not null;
     public bool NoSelectedMacro => SelectedMacro is null;
