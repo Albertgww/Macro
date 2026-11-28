@@ -71,7 +71,8 @@ public partial class PopupWindow : Window
         _hoverZone = (-1, PopupZone.None);
         Items.ItemsSource = entries;
         Items.SelectedIndex = -1;
-        Items.FontSize = Math.Clamp(settings.FontSize, 9, 24);
+        // The pop-up shows its text 1.5x the size setting, like the bigger headers in the main window.
+        Items.FontSize = Math.Clamp(settings.FontSize, 9, 24) * 1.5;
         // Rows carry ✎, ● REC and ✕ chips, so the pop-up is never narrower than 380.
         Root.Width = Math.Clamp(settings.Width, 380, 640);
         ContextText.Text = contextText.ToUpperInvariant();
