@@ -54,4 +54,30 @@ public class StorageRecoveryTests : IDisposable
         Assert.Contains(loaded.Macros, m => m.Name == "kept");
         Assert.Equal("#FF0000", loaded.Settings.General.Colors["Accent"]);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\0\0\0\0")]
+    public void EmptyOrZeroedConfig_AfterAPowerCut_LoadsTheNewestBackup(string junk)
+    {
+        var store = new ConfigStore(_dir);
+        store.Save(WithMacro("one"));
+        store.Save(WithMacro("two")); // backs up "one"
+        File.WriteAllText(store.ConfigPath, junk);
+
+        var loaded = store.Load();
+        Assert.Contains(loaded.Macros, m => m.Name == "one");
+        Assert.NotEmpty(Directory.GetFiles(_dir, "config.json.corrupt-*"));
+    }
+
+    [Fact]
+    public void Save_LeavesNoTempFile_AndWritesPlainUtf8()
+    {
+        var store = new ConfigStore(_dir);
+        store.Save(WithMacro("ü"));
+        Assert.False(File.Exists(store.ConfigPath + ".tmp"));
+        var bytes = File.ReadAllBytes(store.ConfigPath);
+        Assert.Equal((byte)'{', bytes[0]);
+        Assert.Contains(new ConfigStore(_dir).Load().Macros, m => m.Name == "ü");
+    }
 }

@@ -45,7 +45,9 @@ public sealed class ConfigStore
             if (!File.Exists(ConfigPath)) return NewestBackup() ?? AppConfig.CreateDefault();
             try
             {
-                return Json.DeserializeConfig(File.ReadAllText(ConfigPath));
+                var text = File.ReadAllText(ConfigPath);
+                if (string.IsNullOrWhiteSpace(text) || text.TrimStart()[0] != '{') throw new InvalidDataException("config.json is empty or damaged");
+                return Json.DeserializeConfig(text);
             }
             catch (Exception)
             {
@@ -83,8 +85,15 @@ public sealed class ConfigStore
                 PruneBackups();
             }
 
+            // Write the temp file all the way to the disk before swapping it in, so a power cut or a hard
+            // shutdown right after saving leaves either the old file or the new one, never an empty one.
             var tmp = ConfigPath + ".tmp";
-            File.WriteAllText(tmp, json);
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            {
+                var bytes = new System.Text.UTF8Encoding(false).GetBytes(json);
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(flushToDisk: true);
+            }
             File.Move(tmp, ConfigPath, overwrite: true);
         }
     }

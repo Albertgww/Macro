@@ -199,7 +199,9 @@ public partial class MainWindow : Window
     /// <summary>The library row (a Macro or a FolderRow) under a mouse event's source.</summary>
     private static object? ItemUnder(DependencyObject? d)
     {
-        while (d is not null and not ListBoxItem) d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d);
+        // Text pieces (Run) are not visuals; VisualTreeHelper throws on them, so walk those up the logical tree.
+        while (d is not null and not ListBoxItem)
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         return (d as ListBoxItem)?.DataContext;
     }
 

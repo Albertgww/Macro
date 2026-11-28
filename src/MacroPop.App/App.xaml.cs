@@ -56,6 +56,7 @@ public partial class App : Application
         {
             _controller?.EmergencyRelease();
             WriteCrashLog(args.ExceptionObject as Exception);
+            TrySave();
         };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => _controller?.EmergencyRelease();
         TaskScheduler.UnobservedTaskException += (_, args) => { WriteCrashLog(args.Exception); args.SetObserved(); };
@@ -99,6 +100,8 @@ public partial class App : Application
         if (firstRun) _controller.SaveNow();
         // Windows shutting down or logging off: write any edit that is still waiting to be saved.
         SessionEnding += (_, _) => _controller?.SaveNow();
+        // Sleep or hibernate can turn into a power cut (battery dies, PC switched off): save first.
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         var vm = new MainViewModel(_controller);
         _window = new MainWindow(vm);
@@ -137,6 +140,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _controller?.Dispose();
         _tray?.Dispose();
         try { _singleInstance?.ReleaseMutex(); } catch { }
@@ -144,10 +148,23 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) Dispatcher.Invoke(TrySave);
+    }
+
+    /// <summary>Save what is there without ever throwing (crash and power handlers).</summary>
+    private void TrySave()
+    {
+        try { if (_store is not null && _controller is not null) _store.Save(_controller.Config); }
+        catch { /* the last good file and the backups are still there */ }
+    }
+
     private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         _controller?.EmergencyRelease();
         WriteCrashLog(e.Exception);
+        TrySave();
         MessageBox.Show("Something went wrong. All macros were stopped and held keys released.\n\n" + e.Exception.Message,
             "Macro", MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
