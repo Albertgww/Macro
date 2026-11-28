@@ -61,6 +61,11 @@ public static class ThemeManager
         var line = ((SolidColorBrush)d["Brush.GridLine"]).Color;
         d["Color.Bg"] = bg;
         d["Color.Accent"] = ((SolidColorBrush)d["Brush.Accent"]).Color;
+        // Section header bars: the panel color tinted with the accent, so they stand out in any color scheme.
+        var panel = ((SolidColorBrush)d["Brush.Panel"]).Color;
+        var accent = ((SolidColorBrush)d["Brush.Accent"]).Color;
+        d["Brush.SectionHead"] = Frozen(Mix(panel, accent, 0.16));
+        d["Brush.SubHead"] = Frozen(Mix(panel, accent, 0.08));
         var picture = PictureBrush(settings, bg);
         d["Brush.Grid"] = picture ?? GridBrush(bg, line);
         // Soft backdrop for text that sits right on the window background (page title), only over a picture.
@@ -141,6 +146,12 @@ public static class ThemeManager
         brush.Freeze();
         return brush;
     }
+
+    /// <summary><paramref name="a"/> moved <paramref name="t"/> (0..1) of the way toward <paramref name="b"/>.</summary>
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t),
+        (byte)Math.Round(a.G + (b.G - a.G) * t),
+        (byte)Math.Round(a.B + (b.B - a.B) * t));
 
     private static SolidColorBrush Frozen(Color c)
     {

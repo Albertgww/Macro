@@ -17,6 +17,9 @@ public sealed class FlashWindow : Window
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         Topmost = true;
+        SetResourceReference(FontFamilyProperty, "Font.Mono");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Aliased);
         ShowInTaskbar = false;
         ShowActivated = false;
         Focusable = false;
@@ -24,7 +27,7 @@ public sealed class FlashWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         UseLayoutRounding = true;
 
-        _text = new TextBlock { FontWeight = FontWeights.Bold, FontSize = 12 };
+        _text = new TextBlock { FontWeight = FontWeights.Bold, FontSize = 13 };
         _text.SetResourceReference(TextBlock.FontFamilyProperty, "Font.Mono");
         _border = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(10, 6, 10, 6), Child = _text };
         _border.SetResourceReference(Border.BackgroundProperty, "Brush.Popup");

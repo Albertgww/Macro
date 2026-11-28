@@ -2,9 +2,11 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas, Courier New</FontFamily>
+    <!-- Macro Pixel: the 5x7 pixel font of the headings (Fonts/, made from PixelFont.cs). Characters it
+         lacks fall back to the next fonts. Sizes are 13 (1 font pixel = 1 screen pixel) or 26. -->
+    <FontFamily x:Key="Font.Mono">./Fonts/#Macro Pixel, Segoe UI Symbol, Cascadia Mono, Consolas</FontFamily>
     <sys:Double x:Key="Font.Size">13</sys:Double>
-    <sys:Double x:Key="Font.Small">11.5</sys:Double>
+    <sys:Double x:Key="Font.Small">13</sys:Double>
 
     <!-- ===== Text ===== -->
     <Style x:Key="Txt.Label" TargetType="TextBlock">

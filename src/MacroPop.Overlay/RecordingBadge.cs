@@ -23,6 +23,9 @@ public sealed class RecordingBadge : Window
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         Topmost = true;
+        SetResourceReference(FontFamilyProperty, "Font.Mono");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Aliased);
         ShowInTaskbar = false;
         ShowActivated = false;
         Focusable = false;
@@ -32,9 +35,9 @@ public sealed class RecordingBadge : Window
 
         _dot = new TextBlock { Text = "●", FontSize = 13, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         _dot.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Danger");
-        _text = new TextBlock { FontWeight = FontWeights.Bold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        _text = new TextBlock { FontWeight = FontWeights.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         _text.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
-        _sub = new TextBlock { FontSize = 10, Margin = new Thickness(21, 3, 0, 0) };
+        _sub = new TextBlock { FontSize = 13, Margin = new Thickness(21, 3, 0, 0) };
         _sub.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Dim");
 
         var line = new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _text } };

@@ -92,14 +92,25 @@ public sealed class PlaybackEngine
             int loops = Math.Max(1, opts.LoopCount);
             while (!ct.IsCancellationRequested)
             {
-                foreach (var step in macro.Steps)
+                // One pass through the steps. A rule set to "start again" cancels the pass, not the run.
+                using var pass = run.BeginPass();
+                var pctx = ctx with { Token = pass.Token };
+                try
                 {
-                    ct.ThrowIfCancellationRequested();
-                    run.Checkpoint(ct);
-                    ExecuteStep(step, ctx);
+                    foreach (var step in macro.Steps)
+                    {
+                        pass.Token.ThrowIfCancellationRequested();
+                        run.Checkpoint(pass.Token);
+                        ExecuteStep(step, pctx);
+                    }
+                    // Macros started by "Run macro" steps belong to this run: it lasts until they are done.
+                    WaitForChildren(run, pass.Token);
                 }
-                // Macros started by "Run macro" steps belong to this run: it lasts until they are done.
-                WaitForChildren(run);
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    EndPassForRestart(run);
+                    continue;
+                }
                 done++;
 
                 bool again = opts.LoopUntilStopped
@@ -121,10 +132,23 @@ public sealed class PlaybackEngine
         }
     }
 
-    private void WaitForChildren(Run run)
+    private void WaitForChildren(Run run, CancellationToken ct)
     {
         while (run.ChildIds.Any(id => _runs.ContainsKey(id)))
-            run.Wait(15, run.Token);
+            run.Wait(15, ct);
+    }
+
+    /// <summary>Before starting again from the top: stop what the pass started and let go of what it holds.</summary>
+    private void EndPassForRestart(Run run)
+    {
+        var children = run.ChildIds;
+        foreach (var id in children) Stop(id);
+        long until = Environment.TickCount64 + 2000;
+        while (children.Any(id => _runs.ContainsKey(id)) && Environment.TickCount64 < until && !run.Token.IsCancellationRequested)
+            Thread.Sleep(10);
+        run.ClearChildren();
+        run.ReleaseHeld(_sink);
+        run.MarkRestarted();
     }
 
     // ======================================================================= rules
@@ -148,6 +172,10 @@ public sealed class PlaybackEngine
         var before = new bool[rules.Count];
         var fired = new bool[rules.Count];
         var due = new long[rules.Count];
+        var since = new long[rules.Count];      // when the spot started matching (0 = it does not match)
+        var lastFired = new long[rules.Count];
+        var count = new int[rules.Count];
+        var pending = new bool[rules.Count];    // it showed up during the cooldown
         var scripts = new List<MacroStep>?[rules.Count];
 
         while (!ct.IsCancellationRequested)
@@ -158,33 +186,61 @@ public sealed class PlaybackEngine
                 if (now < due[i]) continue;
                 var rule = rules[i];
                 due[i] = now + Math.Max(10, rule.CheckMs);
-                var (x, y) = ctx.Resolve(rule.X, rule.Y, rule.Mode);
-                bool match = rule.Matches(_sink.GetPixel(x, y));
-                bool go = rule.Repeat switch
+                if (rule.MaxTimes > 0 && count[i] >= rule.MaxTimes) continue;
+                if (rule.StartDelayMs > 0 && now - run.PassStartedTick < rule.StartDelayMs)
+                {
+                    before[i] = false; since[i] = 0; pending[i] = false;
+                    continue;
+                }
+
+                bool raw = Holds(rule, ctx);
+                if (!raw) since[i] = 0;
+                else if (since[i] == 0) since[i] = now;
+                // HoldMs: it only counts as a match once the spot has matched that long without a break.
+                bool match = raw && now - since[i] >= Math.Max(0, rule.HoldMs);
+                bool edge = rule.Repeat switch
                 {
                     RuleRepeat.WhileTrue => match,
                     RuleRepeat.OncePerRun => match && !fired[i],
                     _ => match && !before[i],
                 };
                 before[i] = match;
+                if (fired[i] && rule.CooldownMs > 0 && now - lastFired[i] < rule.CooldownMs)
+                {
+                    if (edge) pending[i] = true; // act when the cooldown ends, if it still matches
+                    continue;
+                }
+                bool go = edge || (pending[i] && match);
+                pending[i] = false;
                 if (!go) continue;
 
                 if (scripts[i] is null)
                 {
                     var parsed = StepScript.Parse(rule.Script, FindMacroIdByName);
                     if (!parsed.Ok)
-                        throw new InvalidOperationException($"rule {RuleLabel(rule)}: {parsed.Errors[0]}");
+                        throw new InvalidOperationException($"variable {RuleLabel(rule)}: {parsed.Errors[0]}");
                     scripts[i] = parsed.Steps;
                 }
                 fired[i] = true;
+                count[i]++;
                 RunRule(run, ctx, rule, scripts[i]!);
-                before[i] = rule.Matches(_sink.GetPixel(x, y));
                 now = Environment.TickCount64;
+                lastFired[i] = now;
+                bool still = Holds(rule, ctx);
+                before[i] = still;
+                since[i] = still ? now - Math.Max(0, rule.HoldMs) : 0;
             }
             // Not run.Wait: the rules must keep checking while the macro itself is paused.
             if (ct.WaitHandle.WaitOne(10)) break;
         }
     }
+
+    /// <summary>Whether the rule's checks hold right now (all of them, or any one).</summary>
+    private bool Holds(MacroRule rule, StepContext ctx) => rule.Evaluate(c =>
+    {
+        var (x, y) = ctx.Resolve(c.X, c.Y, c.Mode);
+        return c.Matches(_sink.GetPixel(x, y));
+    });
 
     private static string RuleLabel(MacroRule r) => r.Name.Length > 0 ? $"'{r.Name}'" : $"at {r.X},{r.Y}";
 
@@ -208,6 +264,7 @@ public sealed class PlaybackEngine
             var held = paused.Select(r => (Run: r, Keys: r.LetGoOfHeld(_sink))).ToList();
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var actor = new Run(owner.Macro, cts);
+            bool done = false;
             try
             {
                 var actx = ctx with { Run = actor, Token = actor.Token };
@@ -216,13 +273,18 @@ public sealed class PlaybackEngine
                     actor.Token.ThrowIfCancellationRequested();
                     ExecuteStep(step, actx);
                 }
+                done = true;
             }
             finally
             {
                 actor.ReleaseHeld(_sink);
                 if (rule.ReturnCursor) _sink.MoveTo(cursor.X, cursor.Y);
-                foreach (var (r, keys) in held)
-                    if (!r.IsStopping) foreach (var vk in keys) r.Down(_sink, vk);
+                // After the steps: carry on (press the held keys again), start the macro again from the top, or stop it.
+                if (done && rule.After == RuleAfter.StopMacro) owner.Cancel();
+                else if (done && rule.After == RuleAfter.RestartMacro) owner.RestartPass();
+                else
+                    foreach (var (r, keys) in held)
+                        if (!r.IsStopping) foreach (var vk in keys) r.Down(_sink, vk);
                 foreach (var r in paused) r.Resume();
             }
         }
@@ -408,6 +470,27 @@ public sealed class PlaybackEngine
         public IReadOnlyCollection<string> ChildIds => _children.Keys.ToArray();
 
         public void AddChild(string id) => _children.TryAdd(id, 0);
+        public void ClearChildren() => _children.Clear();
+
+        private CancellationTokenSource? _pass;
+        private long _passStarted = Environment.TickCount64;
+        /// <summary>When the run started or last started again from the top (Environment.TickCount64). Loops do not count.</summary>
+        public long PassStartedTick => Interlocked.Read(ref _passStarted);
+        public void MarkRestarted() => Interlocked.Exchange(ref _passStarted, Environment.TickCount64);
+
+        /// <summary>Start a pass through the steps; <see cref="RestartPass"/> cancels it without stopping the run.</summary>
+        public CancellationTokenSource BeginPass()
+        {
+            var pass = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            Volatile.Write(ref _pass, pass);
+            return pass;
+        }
+
+        /// <summary>End the current pass, so the run starts again from its first step.</summary>
+        public void RestartPass()
+        {
+            try { Volatile.Read(ref _pass)?.Cancel(); } catch (ObjectDisposedException) { }
+        }
 
         public void Cancel()
         {

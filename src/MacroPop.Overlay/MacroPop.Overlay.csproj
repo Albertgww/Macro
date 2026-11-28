@@ -9,5 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\MacroPop.Core\MacroPop.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Theme\Fonts\*.ttf" />
+  </ItemGroup>
 
 </Project>

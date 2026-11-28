@@ -2,7 +2,7 @@ using MacroPop.Core.Models;
 
 namespace MacroPop.App.ViewModels;
 
-/// <summary>One "WHEN this spot is this color, DO THIS" rule card in the macro editor.</summary>
+/// <summary>One "WHEN these spots show these colors, DO THIS" variable card in the macro editor.</summary>
 public sealed class RuleViewModel : ObservableObject
 {
     private readonly MainViewModel _owner;
@@ -13,9 +13,55 @@ public sealed class RuleViewModel : ObservableObject
     {
         _owner = owner;
         Rule = rule;
+        rule.MoreChecks ??= new();
+        Checks.Add(new CheckViewModel(this, rule, null));
+        foreach (var c in rule.MoreChecks) Checks.Add(new CheckViewModel(this, rule, c));
     }
 
     public MacroRule Rule { get; }
+
+    /// <summary>What has to be true: the first check plus any added ones.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<CheckViewModel> Checks { get; } = new();
+    public bool HasManyChecks => Checks.Count > 1;
+
+    public static IReadOnlyList<Choice<bool>> MatchChoices { get; } = new[]
+    {
+        new Choice<bool>(false, "ALL of these are true"),
+        new Choice<bool>(true, "ANY one of these is true"),
+    };
+
+    public bool MatchAny { get => Rule.MatchAny; set { Rule.MatchAny = value; Changed(); } }
+
+    /// <summary>Add another check (at the given spot, with its color now).</summary>
+    public void AddCheck(int x, int y, int rgb)
+    {
+        var c = new RuleCheck { X = x, Y = y, Color = $"#{rgb:X6}", Tolerance = Rule.Tolerance, Mode = CoordinateMode.Absolute };
+        Rule.MoreChecks.Add(c);
+        Checks.Add(new CheckViewModel(this, Rule, c));
+        Raise(nameof(HasManyChecks));
+        Changed();
+    }
+
+    /// <summary>Remove a check. Removing the first one moves the next one into its place; the last one stays.</summary>
+    public void RemoveCheck(CheckViewModel check)
+    {
+        if (Checks.Count <= 1) return;
+        if (check.IsFirst)
+        {
+            var next = Rule.MoreChecks[0];
+            Rule.X = next.X; Rule.Y = next.Y; Rule.Mode = next.Mode; Rule.Color = next.Color; Rule.Tolerance = next.Tolerance; Rule.Not = next.Not;
+            Rule.MoreChecks.RemoveAt(0);
+        }
+        else Rule.MoreChecks.Remove(check.Extra!);
+        Checks.Clear();
+        Checks.Add(new CheckViewModel(this, Rule, null));
+        foreach (var c in Rule.MoreChecks) Checks.Add(new CheckViewModel(this, Rule, c));
+        Raise(nameof(HasManyChecks));
+        Changed();
+    }
+
+    /// <summary>A check's spot or color changed.</summary>
+    internal void CheckChanged() => Changed();
 
     public sealed record Choice<T>(T Value, string Name)
     {
@@ -24,8 +70,8 @@ public sealed class RuleViewModel : ObservableObject
 
     public static IReadOnlyList<Choice<bool>> IsChoices { get; } = new[]
     {
-        new Choice<bool>(false, "is this color"),
-        new Choice<bool>(true, "is not this color"),
+        new Choice<bool>(false, "is"),
+        new Choice<bool>(true, "is not"),
     };
 
     public static IReadOnlyList<Choice<RuleRepeat>> RepeatChoices { get; } = new[]
@@ -35,14 +81,78 @@ public sealed class RuleViewModel : ObservableObject
         new Choice<RuleRepeat>(RuleRepeat.OncePerRun, "Only the first time"),
     };
 
+    public static IReadOnlyList<Choice<RuleAfter>> AfterChoices { get; } = new[]
+    {
+        new Choice<RuleAfter>(RuleAfter.Continue, "Carry on where it was"),
+        new Choice<RuleAfter>(RuleAfter.RestartMacro, "Start the macro again from the top"),
+        new Choice<RuleAfter>(RuleAfter.StopMacro, "Stop the macro"),
+    };
+
+    public RuleAfter After { get => Rule.After; set { Rule.After = value; Changed(); } }
+    public int HoldMs { get => Rule.HoldMs; set { Rule.HoldMs = Math.Max(0, value); Changed(); } }
+    public int CooldownMs { get => Rule.CooldownMs; set { Rule.CooldownMs = Math.Max(0, value); Changed(); } }
+    public int MaxTimes { get => Rule.MaxTimes; set { Rule.MaxTimes = Math.Max(0, value); Changed(); } }
+    public int StartDelayMs { get => Rule.StartDelayMs; set { Rule.StartDelayMs = Math.Max(0, value); Changed(); } }
+
+    /// <summary>The card shows only its title line.</summary>
+    public bool Collapsed
+    {
+        get => Rule.Collapsed;
+        set { if (Rule.Collapsed == value) return; Rule.Collapsed = value; Raise(); Raise(nameof(Expanded)); _owner.Edited(); }
+    }
+    public bool Expanded => !Rule.Collapsed;
+
+    /// <summary>One line shown next to the title when the card is folded.</summary>
+    public string Summary
+    {
+        get
+        {
+            int lines = Rule.Script.Split('\n').Count(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#'));
+            var after = Rule.After switch
+            {
+                RuleAfter.RestartMacro => " · then restart",
+                RuleAfter.StopMacro => " · then stop",
+                _ => "",
+            };
+            int more = Rule.MoreChecks?.Count ?? 0;
+            // One readable line: when <first spot> (+ the others) → steps, then only the options that are not default.
+            var when = $"when {Rule.X},{Rule.Y} is {(Rule.Not ? "not " : "")}{Rule.Color}"
+                       + (more == 0 ? "" : $" +{more} ({(Rule.MatchAny ? "any" : "all")})");
+            var extras = "";
+            if (Rule.HoldMs > 0) extras += $" · hold {Rule.HoldMs}ms";
+            if (Rule.CooldownMs > 0) extras += $" · wait {Rule.CooldownMs}ms";
+            if (Rule.MaxTimes > 0) extras += $" · max {Rule.MaxTimes}×";
+            return $"{(Rule.Enabled ? "" : "OFF · ")}{when} → {lines} step{(lines == 1 ? "" : "s")}{after}{extras}";
+        }
+    }
+
     public bool Enabled { get => Rule.Enabled; set { Rule.Enabled = value; Changed(); } }
     public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); } }
-    public int X { get => Rule.X; set { Rule.X = value; Changed(); } }
-    public int Y { get => Rule.Y; set { Rule.Y = value; Changed(); } }
-    public CoordinateMode Mode { get => Rule.Mode; set { Rule.Mode = value; Changed(); } }
-    public string Color { get => Rule.Color; set { Rule.Color = value ?? ""; Changed(); } }
-    public int Tolerance { get => Rule.Tolerance; set { Rule.Tolerance = Math.Clamp(value, 0, 255); Changed(); } }
-    public bool Not { get => Rule.Not; set { Rule.Not = value; Changed(); } }
+
+    /// <summary>How close each color must be; applies to every check.</summary>
+    public int Tolerance
+    {
+        get => Rule.Tolerance;
+        set
+        {
+            Rule.Tolerance = Math.Clamp(value, 0, 255);
+            foreach (var c in Rule.MoreChecks) c.Tolerance = Rule.Tolerance;
+            Changed();
+        }
+    }
+
+    /// <summary>What X/Y are counted from; applies to every check.</summary>
+    public CoordinateMode Mode
+    {
+        get => Rule.Mode;
+        set
+        {
+            Rule.Mode = value;
+            foreach (var c in Rule.MoreChecks) c.Mode = value;
+            Changed();
+        }
+    }
+
     public int CheckMs { get => Rule.CheckMs; set { Rule.CheckMs = Math.Max(10, value); Changed(); } }
     public RuleRepeat Repeat { get => Rule.Repeat; set { Rule.Repeat = value; Changed(); } }
     public bool PauseMacro { get => Rule.PauseMacro; set { Rule.PauseMacro = value; Changed(); } }
@@ -137,42 +247,25 @@ public sealed class RuleViewModel : ObservableObject
 
     // ------------------------------------------------------------------ live preview
 
-    public string Title => Rule.Name.Length > 0 ? Rule.Name : "Rule";
+    public string Title => Rule.Name.Length > 0 ? Rule.Name : "Variable";
 
-    /// <summary>Live "Right now: #RRGGBB · matches" line, so you can see whether the rule would run.</summary>
+    /// <summary>Live "Right now: WOULD RUN / would not run" line for the whole variable.</summary>
     public string Now { get => _now; private set => Set(ref _now, value); }
     public bool NowMatch { get => _nowMatch; private set => Set(ref _nowMatch, value); }
-    public string NowColor { get; private set; } = "#000000";
 
     public void ShowNow(Func<int, int, int> getPixel)
     {
-        if (Rule.Mode != CoordinateMode.Absolute) { Now = "Live check works with screen coordinates only"; NowMatch = false; return; }
-        int rgb = getPixel(Rule.X, Rule.Y);
-        bool valid = WaitForPixelStep.TryParseColor(Rule.Color, out _);
-        bool match = valid && Rule.Matches(rgb);
-        NowColor = $"#{rgb:X6}";
-        Raise(nameof(NowColor));
-        Now = "Right now: " + NowColor + " · " + (!valid ? "color must look like #RRGGBB" : match ? "WOULD RUN" : "would not run");
+        var results = Checks.Select(c => c.ShowNow(getPixel)).ToList();
+        bool match = Rule.MatchAny ? results.Any(r => r) : results.All(r => r);
+        Now = "Right now: " + (match ? "WOULD START" : "would not start")
+              + (results.Count > 1 ? $" ({results.Count(r => r)} of {results.Count} true)" : "");
         NowMatch = match;
-    }
-
-    /// <summary>Fill in the spot and its current color.</summary>
-    public void PickSpot(int x, int y, int rgb)
-    {
-        Rule.X = x;
-        Rule.Y = y;
-        Rule.Mode = CoordinateMode.Absolute;
-        Rule.Color = $"#{rgb:X6}";
-        Raise(nameof(X));
-        Raise(nameof(Y));
-        Raise(nameof(Mode));
-        Raise(nameof(Color));
-        Changed();
     }
 
     private void Changed()
     {
         Raise(nameof(Title));
+        Raise(nameof(Summary));
         _owner.Edited();
     }
 }

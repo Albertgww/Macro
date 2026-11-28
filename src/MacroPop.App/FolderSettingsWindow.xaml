@@ -6,7 +6,7 @@
         Title="Folder settings · Macro" Width="460" Height="740" ResizeMode="NoResize"
         Icon="pack://application:,,,/MacroPop;component/Assets/MacroPop.ico"
         Background="{DynamicResource Brush.Grid}" UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased"
         TextElement.FontFamily="{StaticResource Font.Mono}"
         TextElement.Foreground="{DynamicResource Brush.Text}"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
@@ -61,10 +61,10 @@
                 <Rectangle Width="1" Fill="{DynamicResource Brush.Border}" />
                 <theme:PixelText Text="FOLDER" PixelSize="2" Margin="12,0,0,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Brush.Text}" />
-                <TextBlock Text="***" FontSize="11" Margin="10,0,10,0" VerticalAlignment="Center"
+                <TextBlock Text="***" FontSize="13" Margin="10,0,10,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource Brush.Accent}" />
             </StackPanel>
-            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
                        Foreground="{DynamicResource Brush.Dim}" Text="{Binding Header}" />
             <Rectangle Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Brush.Border}" />
         </Grid>
@@ -79,7 +79,7 @@
                             <TextBlock Style="{StaticResource HeadIcon}" Text="▣" />
                             <TextBlock Style="{StaticResource HeadText}" Text="{Binding Header}" />
                         </StackPanel>
-                        <TextBlock FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
+                        <TextBlock FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
                                    Text="{Binding Info}" />
                         <StackPanel Visibility="{Binding NotGlobal, Converter={StaticResource BoolToVis}}">
                             <TextBlock Style="{StaticResource Txt.Label}" Text="FOLDER NAME" />
@@ -95,11 +95,11 @@
                             <TextBlock Style="{StaticResource HeadIcon}" Text="◫" />
                             <TextBlock Style="{StaticResource HeadText}" Text="OPENS IN THESE APPS" />
                         </StackPanel>
-                        <TextBlock FontSize="11" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
+                        <TextBlock FontSize="13" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
                                    Text="THE POP-UP SHOWS THIS FOLDER IN THESE APPS." />
 
                         <!-- chosen apps -->
-                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,6"
+                        <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,6"
                                    Text="NO APPS YET. PICK ONE BELOW."
                                    Visibility="{Binding HasNoApps, Converter={StaticResource BoolToVis}}" />
                         <ItemsControl ItemsSource="{Binding Apps}">
@@ -110,7 +110,7 @@
                                 <DataTemplate>
                                     <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Accent}" Padding="8,3,4,3" Margin="0,0,8,8">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
+                                            <TextBlock FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}"
                                                        Text="{Binding Converter={StaticResource AppLabel}}" />
                                             <Button Content="✕" Tag="{DynamicResource Brush.Danger}" Style="{StaticResource RowChip}"
                                                     ToolTip="Remove this app from the folder"
@@ -126,7 +126,7 @@
                         <DockPanel Margin="0,8,0,6">
                             <Button DockPanel.Dock="Right" Content="REFRESH" Style="{StaticResource Btn.Dim}"
                                     Command="{Binding RefreshAppsCommand}" ToolTip="Read the list of running apps again" />
-                            <TextBlock Style="{StaticResource HeadText}" FontSize="12" VerticalAlignment="Center"
+                            <TextBlock Style="{StaticResource HeadText}" FontSize="13" VerticalAlignment="Center"
                                        Text="RUNNING APPS: CLICK + ADD" />
                         </DockPanel>
                         <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Background="{DynamicResource Brush.Input}">
@@ -144,16 +144,16 @@
                                             <Image Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Left" />
                                             <StackPanel Grid.Column="1">
                                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock FontSize="10.5" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis"
+                                                <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis"
                                                            Text="{Binding Title}" />
                                             </StackPanel>
                                             <Grid Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                <Button Style="{StaticResource RowChip}" Content="+ ADD" FontSize="11"
+                                                <Button Style="{StaticResource RowChip}" Content="+ ADD" FontSize="13"
                                                         Visibility="{Binding NotAdded, Converter={StaticResource BoolToVis}}"
                                                         ToolTip="Show this folder's macros in this app"
                                                         Command="{Binding DataContext.AddAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <TextBlock Text="✓ ADDED" FontSize="11" Foreground="{DynamicResource Brush.Accent}"
+                                                <TextBlock Text="✓ ADDED" FontSize="13" Foreground="{DynamicResource Brush.Accent}"
                                                            Visibility="{Binding Added, Converter={StaticResource BoolToVis}}" />
                                             </Grid>
                                         </Grid>

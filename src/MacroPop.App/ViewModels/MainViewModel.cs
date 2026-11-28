@@ -424,26 +424,76 @@ public sealed class MainViewModel : ObservableObject
 
     public bool HasRules => Rules.Count > 0;
 
+    /// <summary>The variables part of the Steps box is folded shut (remembered).</summary>
+    public bool VariablesFolded
+    {
+        get => IsFolded("EDIT/VARIABLES");
+        set { SetFolded("EDIT/VARIABLES", value); Raise(); Raise(nameof(VariablesOpen)); }
+    }
+    public bool VariablesOpen => !VariablesFolded;
+
+    /// <summary>Header of the variables part, with how many there are.</summary>
+    public string VariablesHeader => Rules.Count == 0 ? "VARIABLES" : $"VARIABLES ({Rules.Count})";
+
+    private void RulesChanged()
+    {
+        Raise(nameof(HasRules));
+        Raise(nameof(VariablesHeader));
+    }
+
     private void LoadRules()
     {
         Rules.Clear();
         if (SelectedMacro is { } m) foreach (var r in m.Rules) Rules.Add(new RuleViewModel(this, r));
-        Raise(nameof(HasRules));
+        RulesChanged();
         Raise(nameof(OtherMacros));
     }
 
-    public void AddRule()
+    /// <summary>New variable watching the spot under the mouse, with its color now.</summary>
+    public RuleViewModel? AddRule(int rgb)
     {
-        if (SelectedMacro is not { } m) return;
+        if (SelectedMacro is not { } m) return null;
         var p = System.Windows.Forms.Cursor.Position;
+        int n = 1;
+        while (m.Rules.Any(r => r.Name == $"Variable {n}")) n++;
         var rule = new MacroRule
         {
+            Name = $"Variable {n}",
             X = p.X, Y = p.Y,
+            Color = $"#{rgb:X6}",
             Script = "click\nwait 500",
         };
         m.Rules.Add(rule);
-        Rules.Add(new RuleViewModel(this, rule));
-        Raise(nameof(HasRules));
+        var vm = new RuleViewModel(this, rule);
+        Rules.Add(vm);
+        RulesChanged();
+        Edited();
+        return vm;
+    }
+
+    /// <summary>Copy a variable (it goes right after the original).</summary>
+    public void DuplicateRule(RuleViewModel rule)
+    {
+        if (SelectedMacro is not { } m) return;
+        var copy = rule.Rule.Clone();
+        copy.Name = (copy.Name.Length > 0 ? copy.Name : "Variable") + " copy";
+        copy.Collapsed = false;
+        int i = m.Rules.IndexOf(rule.Rule) + 1;
+        m.Rules.Insert(i, copy);
+        Rules.Insert(i, new RuleViewModel(this, copy));
+        RulesChanged();
+        Edited();
+    }
+
+    /// <summary>Move a variable up or down; the order is only how they are shown.</summary>
+    public void MoveRule(RuleViewModel rule, int by)
+    {
+        if (SelectedMacro is not { } m) return;
+        int i = m.Rules.IndexOf(rule.Rule), j = i + by;
+        if (i < 0 || j < 0 || j >= m.Rules.Count) return;
+        m.Rules.RemoveAt(i);
+        m.Rules.Insert(j, rule.Rule);
+        Rules.Move(i, j);
         Edited();
     }
 
@@ -452,7 +502,7 @@ public sealed class MainViewModel : ObservableObject
         if (SelectedMacro is not { } m) return;
         m.Rules.Remove(rule.Rule);
         Rules.Remove(rule);
-        Raise(nameof(HasRules));
+        RulesChanged();
         Edited();
     }
 
@@ -657,6 +707,16 @@ public sealed class MainViewModel : ObservableObject
             // Clear the capture box once the binding update has finished.
             Application.Current.Dispatcher.BeginInvoke(() => Raise(nameof(ShortcutToAdd)));
         }
+    }
+
+    /// <summary>Puts recorded steps after the selected step (or at the end) and selects the last one.</summary>
+    public int InsertSteps(IReadOnlyList<MacroStep> steps)
+    {
+        if (SelectedMacro is null || steps.Count == 0) return 0;
+        int at = SelectedStep is null ? Steps.Count : Steps.IndexOf(SelectedStep) + 1;
+        foreach (var s in steps) Steps.Insert(at++, s);
+        SelectedStep = steps[^1];
+        return steps.Count;
     }
 
     private void DeleteStep()

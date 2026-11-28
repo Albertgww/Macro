@@ -122,6 +122,19 @@ public partial class MacroEditorWindow : Window
     /// <summary>Enter in a row's time box applies the new time.</summary>
     private void StepList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Ctrl+Up / Ctrl+Down move the selected step (the list would otherwise use them to move the focus).
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.Up or Key.Down && e.OriginalSource is not TextBox)
+        {
+            var cmd = e.Key == Key.Up ? _vm.MoveStepUpCommand : _vm.MoveStepDownCommand;
+            if (cmd.CanExecute(null)) cmd.Execute(null);
+            if (StepList.SelectedItem is { } item)
+            {
+                StepList.ScrollIntoView(item);
+                (StepList.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)?.Focus();
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key != Key.Enter || e.OriginalSource is not TextBox t) return;
         t.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         e.Handled = true;
@@ -247,17 +260,76 @@ public partial class MacroEditorWindow : Window
         timer.Start();
     }
 
-    /// <summary>Live "Right now: #RRGGBB" line on each rule, so you can see if it would run.</summary>
+    /// <summary>Live "Right now" lines on each open variable, so you can see if it would start.</summary>
     private void ShowWatchedColor()
     {
-        foreach (var r in _vm.Rules) r.ShowNow(_pixels.GetPixel);
+        if (!_vm.VariablesOpen) return;
+        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(_pixels.GetPixel);
     }
 
-    private void AddRule_Click(object sender, RoutedEventArgs e) => _vm.AddRule();
+    // ------------------------------------------------------------------ variables
+
+    private void VariablesHeader_Click(object sender, MouseButtonEventArgs e) => _vm.VariablesFolded = !_vm.VariablesFolded;
+
+    private void AddRule_Click(object sender, RoutedEventArgs e)
+    {
+        var p = System.Windows.Forms.Cursor.Position;
+        _vm.AddRule(_pixels.GetPixel(p.X, p.Y));
+        if (_vm.VariablesFolded) _vm.VariablesFolded = false;
+        _vm.Controller.Flash("New variable · pick its spot with ◎ PICK");
+    }
+
+    private static ViewModels.RuleViewModel? RuleOf(object sender) =>
+        sender is FrameworkElement { DataContext: ViewModels.RuleViewModel r } ? r : null;
 
     private void DeleteRule_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: ViewModels.RuleViewModel r }) _vm.DeleteRule(r);
+        if (RuleOf(sender) is not { } r) return;
+        if (MessageBox.Show(this, $"Delete the variable \"{r.Title}\"?", "Macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            _vm.DeleteRule(r);
+    }
+
+    private void DuplicateRule_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.DuplicateRule(r); }
+    private void MoveRuleUp_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.MoveRule(r, -1); }
+    private void MoveRuleDown_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.MoveRule(r, +1); }
+
+    /// <summary>The ⋯ button on a variable opens its menu (move, copy).</summary>
+    private void RuleMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { ContextMenu: { } menu } b) return;
+        menu.PlacementTarget = b;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.DataContext = b.DataContext;
+        menu.IsOpen = true;
+    }
+
+    private void FoldAllRules_Click(object sender, RoutedEventArgs e) { foreach (var r in _vm.Rules) r.Collapsed = true; }
+    private void OpenAllRules_Click(object sender, RoutedEventArgs e) { foreach (var r in _vm.Rules) r.Collapsed = false; }
+
+    private void PickCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.CheckViewModel c }) return;
+        AfterThreeSeconds("Hold the mouse over the spot while the color shows · 3 s", p =>
+        {
+            c.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Check: {c.Color} @ {p.X},{p.Y}");
+        });
+    }
+
+    private void AddCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleOf(sender) is not { } r) return;
+        AfterThreeSeconds("Hold the mouse over the spot for the new check · 3 s", p =>
+        {
+            r.AddCheck(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"Added check: {p.X},{p.Y}");
+        });
+    }
+
+    private void RemoveCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.CheckViewModel c }) return;
+        c.Owner.RemoveCheck(c);
     }
 
     /// <summary>Wait 3 s so the user can put the mouse over the spot, then hand them the cursor position.</summary>
@@ -273,16 +345,6 @@ public partial class MacroEditorWindow : Window
         timer.Start();
     }
 
-    private void PickRule_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
-        AfterThreeSeconds("Hold the mouse over the spot while the color shows · 3 s", p =>
-        {
-            r.PickSpot(p.X, p.Y, _pixels.GetPixel(p.X, p.Y));
-            _vm.Controller.Flash($"Rule: {r.Color} @ {p.X},{p.Y}");
-        });
-    }
-
     private void AddStep_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
@@ -292,6 +354,54 @@ public partial class MacroEditorWindow : Window
             r.AppendLine(r.NewLine((p.X, p.Y)));
             _vm.Controller.Flash($"Added: {p.X},{p.Y}");
         });
+    }
+
+    // ------------------------------------------------------------------ recording into this macro
+
+    private bool _recordArmed;
+
+    /// <summary>
+    /// Record keys and clicks and put them after the selected step. The editor gets out of the way and
+    /// recording starts after 3 seconds (Shift-click: at once), so switching to the other window is not recorded.
+    /// </summary>
+    private void Record_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedMacro is not { } macro || _recordArmed) return;
+        if (_vm.Controller.IsSuspended) { _vm.Controller.Flash("Hooks are paused · turn them on to record", danger: true); return; }
+        _recordArmed = true;
+        string name = macro.Name;
+        WindowState = WindowState.Minimized;
+
+        void Begin()
+        {
+            bool started = _vm.Controller.StartRecordingInto(name, steps =>
+            {
+                _recordArmed = false;
+                WindowState = WindowState.Normal;
+                Activate();
+                int n = ReferenceEquals(_vm.SelectedMacro, macro) ? _vm.InsertSteps(steps) : 0;
+                _vm.Controller.Flash(n == 0 ? "Nothing recorded" : $"✓ Added {n} recorded steps");
+                if (n > 0 && _vm.SelectedStep is { } last) StepList.ScrollIntoView(last);
+            });
+            if (!started)
+            {
+                _recordArmed = false;
+                WindowState = WindowState.Normal;
+                _vm.Controller.Flash("Already recording", danger: true);
+            }
+        }
+
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) { Begin(); return; }
+        int left = 3;
+        _vm.Controller.Flash($"Recording starts in {left} s · switch to your window");
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            if (--left > 0) { _vm.Controller.Flash($"Recording starts in {left} s"); return; }
+            timer.Stop();
+            Begin();
+        };
+        timer.Start();
     }
 
     /// <summary>A Run macro step remembers the name of the macro it runs, for the steps list.</summary>

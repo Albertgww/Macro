@@ -25,13 +25,27 @@ public static class Folding
             var dock = DockPanel.GetDock(header);
             root.Children.RemoveAt(0);
 
-            var arrow = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var arrow = new TextBlock { FontSize = 19.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             arrow.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
             DockPanel.SetDock(arrow, Dock.Right);
-            var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Open / close" };
-            row.Children.Add(arrow);
-            row.Children.Add(header);
+            var inner = new DockPanel();
+            inner.Children.Add(arrow);
+            inner.Children.Add(header);
+            // The header is a tinted bar across the top of the card with an accent edge on the left,
+            // so each section starts clearly. It reaches the card edges by undoing the card padding.
+            var pad = card.Padding;
+            var row = new Border
+            {
+                Child = inner,
+                Cursor = Cursors.Hand,
+                ToolTip = "Open / close",
+                BorderThickness = new Thickness(3, 0, 0, 0),
+                Padding = new Thickness(Math.Max(0, pad.Left - 3), 12, pad.Right, 12),
+            };
+            row.SetResourceReference(Border.BackgroundProperty, "Brush.SectionHead");
+            row.SetResourceReference(Border.BorderBrushProperty, "Brush.Accent");
             DockPanel.SetDock(row, dock);
+            Thickness RowMargin(bool folded) => new(-pad.Left, -pad.Top, -pad.Right, folded ? -pad.Bottom : 12);
 
             // In a plain stack the rest moves into one body panel, so children that hide themselves
             // (bound or styled Visibility) keep working. Other panels hide their children one by one.
@@ -59,6 +73,7 @@ public static class Folding
             void Show(bool folded)
             {
                 arrow.Text = folded ? "▸" : "▾";
+                row.Margin = RowMargin(folded);
                 setBody(folded);
             }
             Show(isFolded(key));

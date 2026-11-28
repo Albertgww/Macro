@@ -29,8 +29,10 @@ public sealed class SetupWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Bg;
         Foreground = Text;
-        FontFamily = new FontFamily("Cascadia Mono, Consolas");
-        FontSize = 12.5;
+        FontFamily = new FontFamily(new Uri("pack://application:,,,/MacroPop.Overlay;component/Theme/"), "./Fonts/#Macro Pixel, Segoe UI Symbol, Consolas");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Aliased);
+        FontSize = 13;
         try { Icon = new BitmapImage(new Uri("pack://application:,,,/MacroPop;component/Assets/MacroPop.ico")); } catch { }
 
         var root = new StackPanel { Margin = new Thickness(22) };
@@ -43,7 +45,7 @@ public sealed class SetupWindow : Window
         });
         head.Children.Add(new TextBlock
         {
-            Text = update ? "Update Macro" : "Install Macro", FontSize = 20, Margin = new Thickness(12, 0, 0, 0),
+            Text = update ? "Update Macro" : "Install Macro", FontSize = 26, Margin = new Thickness(12, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         });
         root.Children.Add(head);

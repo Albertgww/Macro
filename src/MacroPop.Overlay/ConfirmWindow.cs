@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -24,6 +25,9 @@ public sealed class ConfirmWindow : Window
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
         Topmost = true;
+        SetResourceReference(FontFamilyProperty, "Font.Mono");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Aliased);
         ShowInTaskbar = false;
         UseLayoutRounding = true;
         BorderThickness = new Thickness(1);
@@ -33,10 +37,10 @@ public sealed class ConfirmWindow : Window
 
         var icon = new TextBlock { Text = "✕", FontSize = 13, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Danger");
-        var head = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+        var head = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 13, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
                                    TextWrapping = TextWrapping.Wrap, MaxWidth = 340 };
         head.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
-        var body = new TextBlock { Text = message, FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 10, 0, 14), LineHeight = 17 };
+        var body = new TextBlock { Text = message, FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 10, 0, 14), LineHeight = 17 };
         body.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Dim");
 
         _cancel = new Button { Content = "CANCEL", IsCancel = true };

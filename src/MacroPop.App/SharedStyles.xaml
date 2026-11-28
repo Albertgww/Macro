@@ -19,14 +19,69 @@
     <!-- small card header: tiny icon tile + uppercase title, like the reference design -->
     <Style x:Key="HeadIcon" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Icon}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="19.5" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="HeadText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="19.5" />
+        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- a smaller header inside a section (playback, variables): a light tinted bar with an accent edge -->
+    <Style x:Key="SubHeadBar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubHead}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="BorderThickness" Value="2,0,0,0" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Margin" Value="0,14,0,8" />
+    </Style>
+    <Style x:Key="SubHeadText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="19.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- a number written as text (coordinates): no box, only a faint underline that shows it can be typed in -->
+    <Style x:Key="InlineNum" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderHi}" />
+        <Setter Property="Padding" Value="1,1" />
+        <Setter Property="MinWidth" Value="38" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="InlineLabel" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+    </Style>
+
+    <!-- small text-only link button (no box): "◎ pick", "● rec" -->
+    <Style x:Key="LinkBtn" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" Padding="4,2">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- title-bar buttons (minimize / maximize / close) -->
@@ -35,7 +90,7 @@
         <Setter Property="Height" Value="34" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
         <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
         <Setter Property="Template">

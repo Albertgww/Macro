@@ -44,6 +44,8 @@ public sealed class AppController : IDisposable
     private RecordingBadge? _badge;
     /// <summary>Macro whose steps the current recording replaces; null = the recording makes a new macro.</summary>
     private string? _recordTargetId;
+    /// <summary>Set while recording for the editor: the recorded steps go here instead of into a macro.</summary>
+    private Action<List<MacroStep>>? _recordDeliver;
 
     // State shared with the hook thread: immutable snapshots / volatile flags only.
     private volatile KeyTable _keys = KeyTable.Empty;
@@ -68,7 +70,7 @@ public sealed class AppController : IDisposable
         Engine.RunningChanged += () => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Engine.MacroFailed += (m, ex) => _ui.BeginInvoke(() => Flash($"{m.Name}: {ex.Message}", danger: true));
         Engine.RuleFired += (m, r) => _ui.BeginInvoke(() =>
-            Flash("◉ " + m.Name + ": " + (r.Name.Length > 0 ? r.Name : $"rule at {r.X},{r.Y}")));
+            Flash("◉ " + m.Name + ": " + (r.Name.Length > 0 ? r.Name : $"variable at {r.X},{r.Y}")));
         // Read from playback threads; a snapshot keeps a list edit on the UI thread from breaking a lookup.
         Engine.ResolveMacro = id =>
         {
@@ -560,6 +562,7 @@ public sealed class AppController : IDisposable
         {
             if (_recorder.IsRecording) _recorder.Stop();
             _recordTargetId = null;
+            if (_recordDeliver is { } deliver) { _recordDeliver = null; deliver(new List<MacroStep>()); }
             _badge?.HideBadge();
             _popup?.Dismiss(animate: false);
             Flash("PANIC · all macros stopped", danger: true);
@@ -627,6 +630,21 @@ public sealed class AppController : IDisposable
         StateChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Record for the macro editor: when the recording stops, <paramref name="deliver"/> gets the steps
+    /// (on the UI thread, possibly empty) to put into the macro being edited.
+    /// </summary>
+    public bool StartRecordingInto(string macroName, Action<List<MacroStep>> deliver)
+    {
+        if (_recording || _suspended || _recordDeliver is not null) return false;
+        StartRecording(null);
+        _recordDeliver = deliver;
+        var stopKeys = Config.Settings.Hotkeys.RecordToggle is { Length: > 0 } rk ? ViewModels.MainViewModel.Friendly(rk) + " or " : "";
+        _badge?.ShowFor($"REC → adding to {macroName}",
+            $"{stopKeys}{ViewModels.MainViewModel.Friendly(Config.Settings.Trigger.Input)} stops");
+        return true;
+    }
+
     public void StopRecording()
     {
         if (!_recording) return;
@@ -643,6 +661,13 @@ public sealed class AppController : IDisposable
     {
         _badge?.HideBadge();
         StateChanged?.Invoke();
+        if (_recordDeliver is { } deliver)
+        {
+            _recordDeliver = null;
+            _recordTargetId = null;
+            deliver(steps);
+            return;
+        }
         var target = Config.FindMacro(_recordTargetId);
         _recordTargetId = null;
         if (steps.Count == 0)

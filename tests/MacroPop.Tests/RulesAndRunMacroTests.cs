@@ -237,7 +237,7 @@ public class RulesAndRunMacroTests
         string? error = null;
         engine.MacroFailed += (_, ex) => error = ex.Message;
         await engine.Start(m)!;
-        Assert.Equal("rule 'lvl': line 2: unknown command 'jump'", error);
+        Assert.Equal("variable 'lvl': line 2: unknown command 'jump'", error);
     }
 
     [Fact]

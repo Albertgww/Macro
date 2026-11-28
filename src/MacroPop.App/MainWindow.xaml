@@ -9,7 +9,7 @@
         Title="Macro" Width="460" Height="740" ResizeMode="CanMinimize"
         Icon="pack://application:,,,/MacroPop;component/Assets/MacroPop.ico"
         Background="{DynamicResource Brush.Grid}" UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased"
         TextElement.FontFamily="{StaticResource Font.Mono}"
         TextElement.Foreground="{DynamicResource Brush.Text}"
         WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="Window_Drop">
@@ -41,7 +41,7 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
                             <Border x:Name="Bd" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent"
-                                    Padding="0,8,0,7">
+                                    Padding="0,12,0,11">
                                 <ContentPresenter HorizontalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -88,7 +88,7 @@
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <theme:PixelText Text="MACRO" PixelSize="2" Margin="10,0,0,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Brush.Text}" />
-                <TextBlock Text="***" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
+                <TextBlock Text="***" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource Brush.Accent}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -109,7 +109,7 @@
 
         <!-- ================= tabs ================= -->
         <Border Grid.Row="2" Margin="14,0,14,10" Style="{StaticResource Card}" Padding="0">
-            <ListBox x:Name="NavList" SelectionChanged="NavList_SelectionChanged" FontSize="12.5"
+            <ListBox x:Name="NavList" SelectionChanged="NavList_SelectionChanged" FontSize="19.5"
                      ItemContainerStyle="{StaticResource Tab}" Background="Transparent" BorderThickness="0">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
@@ -147,9 +147,6 @@
                                 <Button Content="PASTE" Style="{StaticResource Btn.Dim}" Command="{Binding PasteImportCommand}"
                                         ToolTip="Add shared macros or a folder that someone copied as text (⇪ → Copy as text)" />
                             </WrapPanel>
-                            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     Tag="SEARCH…"
-                                     ToolTip="Search name, group, tags, folder, hotkey" />
                         <Grid>
                         <ListBox x:Name="MacroList" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
                                  AllowDrop="True" PreviewMouseLeftButtonDown="MacroList_PreviewMouseLeftButtonDown"
@@ -183,17 +180,17 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Arrow}" Cursor="Hand" FontSize="14" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding Arrow}" Cursor="Hand" FontSize="13" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource Brush.Text}" ToolTip="Open / close this folder"
                                                    MouseLeftButtonDown="FolderToggle_MouseLeftButtonDown" />
                                         <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontSize="15" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource Brush.Icon}" />
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock FontSize="12.5" TextTrimming="CharacterEllipsis">
+                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Title, Mode=OneWay}" />
-                                                <Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5" />
+                                                <Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource Brush.Dim}" FontSize="13" />
                                             </TextBlock>
-                                            <TextBlock FontSize="10" TextTrimming="CharacterEllipsis" Text="{Binding AppsText}">
+                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" Text="{Binding AppsText}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
@@ -241,7 +238,7 @@
                                                     Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Text}" FontSize="10" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center" />
                                         <Rectangle Height="1" Margin="10,0,4,0" VerticalAlignment="Center" Fill="{DynamicResource Brush.Border}" />
                                     </DockPanel>
                                 </DataTemplate>
@@ -257,7 +254,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding PartsArrow}" Cursor="Hand" FontSize="14" Width="16" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding PartsArrow}" Cursor="Hand" FontSize="13" Width="16" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource Brush.Text}" ToolTip="Show / hide the macros this one runs"
                                                    Visibility="{Binding PartsArrow, Converter={StaticResource TextToVis}}"
                                                    MouseLeftButtonDown="Parts_MouseLeftButtonDown" />
@@ -266,8 +263,8 @@
                                                    ToolTip="Pin to the top of the pop-up" MouseLeftButtonDown="Pin_MouseLeftButtonDown" />
                                         <ov:IconView Grid.Column="2" Icon="{Binding Icon}" Size="16" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="3">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="12.5" />
-                                            <TextBlock FontSize="10" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13" />
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Steps.Count, Mode=OneWay, StringFormat='{}{0} STEPS'}" />
                                                 <Run Text="{Binding Hotkey, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" />
                                             </TextBlock>
@@ -276,7 +273,7 @@
                                             <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Accent}" Padding="3,0" Margin="4,0,0,0"
                                                     ToolTip="Re-recorded and not played since"
                                                     Visibility="{Binding RecentlyUpdated, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="NEW REC" FontSize="9" Foreground="{DynamicResource Brush.Accent}" />
+                                                <TextBlock Text="NEW REC" FontSize="13" Foreground="{DynamicResource Brush.Accent}" />
                                             </Border>
                                             <Button Style="{StaticResource HoverChip}" Content="⇪" Click="Share_Click"
                                                     ToolTip="Share this macro: save a file or copy as text" />
@@ -296,7 +293,7 @@
                                 </DataTemplate>
                             </ListBox.Resources>
                         </ListBox>
-                        <TextBlock IsHitTestVisible="False" Margin="8,6" FontSize="11" LineHeight="16" TextWrapping="Wrap"
+                        <TextBlock IsHitTestVisible="False" Margin="8,6" FontSize="13" LineHeight="16" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Brush.Dim}"
                                    Text="NO MACROS FOUND.">
                             <TextBlock.Style>
@@ -398,7 +395,7 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Lbl}" Text="BUTTON OR KEY" />
                             <c:HotkeyBox x:Name="TriggerBox" Hotkey="{Binding Settings.Trigger.Input}" AllowEmpty="False" />
-                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
                                        Text="{Binding Warning, ElementName=TriggerBox}"
                                        Visibility="{Binding Warning, ElementName=TriggerBox, Converter={StaticResource TextToVis}}" />
                             <TextBlock Style="{StaticResource Lbl}" Text="MODE" />
@@ -492,7 +489,7 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▨" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="BACKGROUND" />
                             </StackPanel>
-                            <TextBlock FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding BackgroundText}"
+                            <TextBlock FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding BackgroundText}"
                                        ToolTip="{Binding BackgroundText}" />
                             <WrapPanel Margin="0,8,0,0">
                                 <Button Content="CHOOSE PICTURE" Command="{Binding ChooseBackgroundCommand}"
@@ -558,10 +555,10 @@
                                                     </ControlTemplate>
                                                 </Button.Template>
                                             </Button>
-                                            <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"
+                                            <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBox Grid.Column="2" Text="{Binding Hex, UpdateSourceTrigger=PropertyChanged}"
-                                                     MaxLength="7" Padding="4,2" FontSize="12">
+                                                     MaxLength="7" Padding="4,2" FontSize="13">
                                                 <TextBox.Style>
                                                     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                                         <Style.Triggers>
@@ -590,7 +587,7 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="▤" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="DATA" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5"
+                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
                                        LineHeight="15" TextWrapping="Wrap"
                                        Text="SAVED AUTOMATICALLY. LAST 10 BACKUPS KEPT." />
                             <WrapPanel Margin="0,10,0,0">
@@ -606,7 +603,7 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="PRIVACY + SAFETY" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="10.5"
+                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
                                        LineHeight="15" TextWrapping="Wrap"
                                        Text="OFFLINE. NO ACCOUNT OR TELEMETRY.&#x0a;STANDARD WINDOWS INPUT. CHECK EACH GAME'S RULES." />
                         </StackPanel>
@@ -627,8 +624,8 @@
                             ToolTip="Turn Macro off / on for a moment: the trigger and hotkeys then do nothing" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock FontSize="12" Foreground="{DynamicResource Brush.Accent}" Text="{Binding StatusText, StringFormat='◉ {0}'}" />
-                    <TextBlock FontSize="10" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis"
+                    <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Accent}" Text="{Binding StatusText, StringFormat='◉ {0}'}" />
+                    <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis"
                                Text="{Binding ContextText}" ToolTip="The app in front and the folder the pop-up uses there. Changes save automatically." />
                 </StackPanel>
             </DockPanel>

@@ -83,7 +83,7 @@ public partial class MainWindow : Window
     {
         if (_refreshing || !IsLoaded) return;
         // Navigation and list selection are not edits.
-        if (ReferenceEquals(source, NavList) || ReferenceEquals(source, MacroList) || ReferenceEquals(source, SearchBox))
+        if (ReferenceEquals(source, NavList) || ReferenceEquals(source, MacroList))
             return;
         if (source is ListBox) return;
         _vm.Edited();
@@ -235,15 +235,6 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        // Ctrl+F: jump to the macro search box.
-        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && Keyboard.FocusedElement is not Controls.HotkeyBox)
-        {
-            ShowPage("MACROS");
-            SearchBox.Focus();
-            SearchBox.SelectAll();
-            e.Handled = true;
-            return;
-        }
         base.OnPreviewKeyDown(e);
     }
 }

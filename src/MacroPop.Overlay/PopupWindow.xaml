@@ -7,7 +7,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" Focusable="False"
         ResizeMode="NoResize" SizeToContent="WidthAndHeight"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased" UseLayoutRounding="True">
 
     <Grid>
     <Border x:Name="Root" Background="{DynamicResource Brush.Popup}" BorderBrush="{DynamicResource Brush.BorderHi}"
@@ -23,8 +23,8 @@
                 </Grid.ColumnDefinitions>
                 <theme:PixelText Text="POP/(" PixelSize="2" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="***" Margin="10,0,8,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Brush.Accent}" FontSize="10" />
-                <TextBlock x:Name="ContextText" Grid.Column="2" VerticalAlignment="Center" FontSize="10"
+                           Foreground="{DynamicResource Brush.Accent}" FontSize="13" />
+                <TextBlock x:Name="ContextText" Grid.Column="2" VerticalAlignment="Center" FontSize="13"
                            Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis" MaxWidth="170" />
             </Grid>
             <Rectangle Height="1" Fill="{DynamicResource Brush.Border}" />
@@ -49,23 +49,23 @@
                             <TextBlock x:Name="Label" Grid.Column="2" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text}"
                                        FontSize="{Binding FontSize, ElementName=Items}" />
-                            <TextBlock x:Name="HintText" Grid.Column="3" Text="{Binding Hint}" Foreground="{DynamicResource Brush.Dim}" FontSize="10"
+                            <TextBlock x:Name="HintText" Grid.Column="3" Text="{Binding Hint}" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
                                        VerticalAlignment="Center" Margin="8,0,0,0" />
                             <!-- release here (or press E while hovering) to open this macro in the editor window -->
                             <Border x:Name="EditZone" Grid.Column="4" Margin="8,-3,-6,-3" Padding="7,3" BorderThickness="1"
                                     BorderBrush="{DynamicResource Brush.Border}" Background="Transparent" Visibility="Collapsed">
-                                <TextBlock Text="✎" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                <TextBlock Text="✎" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
                             </Border>
                             <!-- release here (or Shift+number) to re-record this macro instead of playing it -->
                             <Border x:Name="RecZone" Grid.Column="5" Margin="8,-3,-6,-3" Padding="7,3" BorderThickness="1"
                                     BorderBrush="{DynamicResource Brush.Border}" Background="Transparent" Visibility="Collapsed">
-                                <TextBlock x:Name="RecText" Text="● REC" FontSize="10" VerticalAlignment="Center"
+                                <TextBlock x:Name="RecText" Text="● REC" FontSize="13" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Brush.Dim}" />
                             </Border>
                             <!-- release here (or press Del while hovering) to delete; a confirm box asks first -->
                             <Border x:Name="DelZone" Grid.Column="6" Margin="10,-3,-6,-3" Padding="7,3" BorderThickness="1"
                                     BorderBrush="{DynamicResource Brush.Border}" Background="Transparent" Visibility="Collapsed">
-                                <TextBlock Text="✕" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                <TextBlock Text="✕" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
                             </Border>
                         </Grid>
                         <DataTemplate.Triggers>
@@ -95,7 +95,7 @@
             </ListBox>
 
             <Rectangle Height="1" Fill="{DynamicResource Brush.Border}" />
-            <TextBlock Margin="12,6,12,8" FontSize="9.5" Foreground="{DynamicResource Brush.Dim}"
+            <TextBlock Margin="12,6,12,8" FontSize="13" Foreground="{DynamicResource Brush.Dim}"
                        TextWrapping="Wrap"
                        Text="1-8 PLAY · SHIFT RE-REC · E EDIT · DEL · ESC" />
         </StackPanel>
