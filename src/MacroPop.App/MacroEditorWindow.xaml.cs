@@ -30,6 +30,7 @@ public partial class MacroEditorWindow : Window
     {
         InitializeComponent();
         DataContext = _vm = vm;
+        Controls.Folding.Apply(this, k => vm.IsFolded(k), (k, f) => vm.SetFolded(k, f), "EDIT/");
         _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(450), DispatcherPriority.Background, (_, _) => RefreshNow(), Dispatcher);
         _refreshTimer.Stop();
 

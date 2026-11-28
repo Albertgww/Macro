@@ -137,17 +137,60 @@ public sealed class MainViewModel : ObservableObject
             if (searching && mine.Count == 0) continue;
             bool expanded = searching || !_collapsed.Contains(p.Id);
             items.Add(FolderRow.For(p, expanded, Config.Macros.Count(m => InFolder(m, p))));
-            if (expanded) items.AddRange(mine);
+            if (expanded) items.AddRange(Nest(mine));
         }
         var global = Config.GlobalProfile;
         var loose = visible.Where(m => InFolder(m, global)).ToList();
         if (items.Count > 0 && (!searching || loose.Count > 0))
             items.Add(new LooseRow(global, Config.Macros.Count(m => InFolder(m, global))));
-        items.AddRange(loose);
+        items.AddRange(Nest(loose));
         if (items.SequenceEqual(LibraryItems)) return;
         LibraryItems.Clear();
         foreach (var i in items) LibraryItems.Add(i);
         Raise(nameof(SelectedLibraryItem));
+    }
+
+    private readonly HashSet<string> _partsOpen = new();
+
+    /// <summary>
+    /// Macros that a combined macro runs (its "Run macro" steps) show folded under it, in the same folder.
+    /// One level only: a macro with Run macro steps of its own is never shown as a part.
+    /// </summary>
+    private IEnumerable<Macro> Nest(List<Macro> mine)
+    {
+        var here = mine.ToDictionary(m => m.Id);
+        var partOf = new Dictionary<string, Macro>();
+        foreach (var m in mine)
+            foreach (var r in m.Steps.OfType<RunMacroStep>())
+                if (r.MacroId != m.Id && here.TryGetValue(r.MacroId, out var part)
+                    && !part.Steps.OfType<RunMacroStep>().Any() && !partOf.ContainsKey(part.Id))
+                    partOf[part.Id] = m;
+
+        foreach (var m in mine)
+        {
+            if (partOf.ContainsKey(m.Id)) continue;
+            var parts = m.Steps.OfType<RunMacroStep>().Select(r => r.MacroId).Distinct()
+                .Where(id => partOf.TryGetValue(id, out var p) && p == m).Select(id => here[id]).ToList();
+            bool open = _partsOpen.Contains(m.Id);
+            m.ListDepth = 0;
+            m.PartsArrow = parts.Count == 0 ? "" : open ? "▾" : "▸";
+            yield return m;
+            if (!open) continue;
+            foreach (var p in parts)
+            {
+                p.ListDepth = 1;
+                p.PartsArrow = "";
+                yield return p;
+            }
+        }
+    }
+
+    /// <summary>Show or hide the parts under a combined macro.</summary>
+    public void ToggleParts(Macro m)
+    {
+        if (!_partsOpen.Remove(m.Id)) _partsOpen.Add(m.Id);
+        LibraryItems.Clear(); // rows redraw with the new arrow
+        RebuildLibrary();
     }
 
     /// <summary>The selected library row: a <see cref="Macro"/> or a <see cref="FolderRow"/>.</summary>
@@ -363,9 +406,12 @@ public sealed class MainViewModel : ObservableObject
         public override string ToString() => Name;
     }
 
-    /// <summary>Every macro except the one being edited, for "Run macro" steps and Combine.</summary>
+    /// <summary>
+    /// Every macro, for "Run macro" steps, Combine and the watcher's main macro. The macro being edited is
+    /// included on purpose: a list without it goes stale when another macro is picked, and the drop-downs
+    /// would then lose their value. Running itself is refused when the macro starts.
+    /// </summary>
     public IReadOnlyList<MacroChoice> OtherMacros => Config.Macros
-        .Where(m => m.Id != SelectedMacro?.Id)
         .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
         .Select(m => new MacroChoice(m.Id, m.Name)).ToList();
 
@@ -381,8 +427,9 @@ public sealed class MainViewModel : ObservableObject
         get => Watcher?.MainMacroId ?? "";
         set
         {
-            if (Watcher is not { } w) return;
-            w.MainMacroId = string.IsNullOrEmpty(value) ? null : value;
+            // null comes from a drop-down whose list is being swapped; "" is the "(none)" choice.
+            if (value is null || Watcher is not { } w || value == SelectedMacro?.Id) return;
+            w.MainMacroId = value.Length == 0 ? null : value;
             Edited();
         }
     }
@@ -419,7 +466,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>A new macro that runs the selected macro and the chosen one at the same time.</summary>
     public void Combine()
     {
-        if (SelectedMacro is not { } a || Config.FindMacro(CombineWithId) is not { } b) return;
+        if (SelectedMacro is not { } a || Config.FindMacro(CombineWithId) is not { } b || b == a) return;
         var both = new Macro
         {
             Name = $"{a.Name} + {b.Name}",

@@ -5,6 +5,7 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
     <c:PlusOneConverter x:Key="PlusOne" />
+    <c:DepthIndentConverter x:Key="DepthIndent" />
     <c:TextToVisibilityConverter x:Key="TextToVis" />
     <c:PinGlyphConverter x:Key="PinGlyph" />
     <c:UpperConverter x:Key="Upper" />

@@ -45,6 +45,13 @@ public sealed class Macro
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsWatcher => Watcher is { Enabled: true };
 
+    /// <summary>Library display only: 1 when this row shows as a part under a combined macro.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int ListDepth { get; set; }
+    /// <summary>Library display only: "▸"/"▾" on a combined macro whose parts can be shown, else "".</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PartsArrow { get; set; } = "";
+
     [System.Text.Json.Serialization.JsonIgnore]
     public bool RecentlyUpdated => UpdatedUtc is { } u && (LastUsedUtc is null || LastUsedUtc < u);
 

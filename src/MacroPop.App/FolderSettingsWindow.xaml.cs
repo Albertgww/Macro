@@ -20,6 +20,8 @@ public partial class FolderSettingsWindow : Window
         InitializeComponent();
         DataContext = _vm = vm;
         _main = main;
+        // A new folder always shows every section, so its name box can be focused.
+        Controls.Folding.Apply(this, k => !vm.IsNew && main.IsFolded(k), (k, f) => main.SetFolded(k, f), "FOLDER/");
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && Keyboard.FocusedElement is not Controls.HotkeyBox) { e.Handled = true; Close(); }

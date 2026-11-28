@@ -249,24 +249,30 @@
                                 <!-- macro row (indented when it is inside a folder) -->
                                 <DataTemplate DataType="{x:Type m:Macro}">
                                     <Grid Margin="{Binding ProfileId, Converter={StaticResource FolderIndent}}">
+                                    <Grid Margin="{Binding ListDepth, Converter={StaticResource DepthIndent}}">
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="22" />
                                             <ColumnDefinition Width="26" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Pinned, Converter={StaticResource PinGlyph}}" Cursor="Hand" FontSize="13"
+                                        <TextBlock Text="{Binding PartsArrow}" Cursor="Hand" FontSize="14" Width="16" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.Text}" ToolTip="Show / hide the macros this one runs"
+                                                   Visibility="{Binding PartsArrow, Converter={StaticResource TextToVis}}"
+                                                   MouseLeftButtonDown="Parts_MouseLeftButtonDown" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Pinned, Converter={StaticResource PinGlyph}}" Cursor="Hand" FontSize="13"
                                                    Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
                                                    ToolTip="Pin to the top of the pop-up" MouseLeftButtonDown="Pin_MouseLeftButtonDown" />
-                                        <ov:IconView Grid.Column="1" Icon="{Binding Icon}" Size="16" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="2">
+                                        <ov:IconView Grid.Column="2" Icon="{Binding Icon}" Size="16" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="3">
                                             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="12.5" />
                                             <TextBlock FontSize="10" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Steps.Count, Mode=OneWay, StringFormat='{}{0} STEPS'}" />
                                                 <Run Text="{Binding Hotkey, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" />
                                             </TextBlock>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Accent}" Padding="3,0" Margin="4,0,0,0"
                                                     ToolTip="Re-recorded and not played since"
                                                     Visibility="{Binding RecentlyUpdated, Converter={StaticResource BoolToVis}}">
@@ -285,6 +291,7 @@
                                                     Command="{Binding DataContext.DeleteMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
                                         </StackPanel>
+                                    </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.Resources>

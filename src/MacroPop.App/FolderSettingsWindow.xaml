@@ -73,7 +73,7 @@
             <StackPanel Margin="14,14,10,4">
 
                 <!-- name -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold:NAME">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="▣" />
@@ -89,7 +89,7 @@
                 </Border>
 
                 <!-- apps (not for Global) -->
-                <Border Style="{StaticResource Section}" Visibility="{Binding NotGlobal, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource Section}" Tag="Fold" Visibility="{Binding NotGlobal, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="◫" />
@@ -178,7 +178,7 @@
                 </Border>
 
                 <!-- pop-up on/off -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="◆" />

@@ -100,6 +100,14 @@ public class WatcherAndCombineTests
     }
 
     [Fact]
+    public void RunMacroStep_IgnoresNullFromADropDown()
+    {
+        var r = new RunMacroStep { MacroId = "abc" };
+        r.MacroId = null!;
+        Assert.Equal("abc", r.MacroId);
+    }
+
+    [Fact]
     public void FindCycle_NullWithoutLoop()
     {
         var a = new Macro { Name = "A" };

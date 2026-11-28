@@ -209,7 +209,7 @@
         <ScrollViewer x:Name="EditorScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="14,14,10,4">
                 <!-- macro properties (one column) -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold:MACRO">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ov:IconView Icon="{Binding SelectedMacro.Icon}" Size="15" Margin="0,0,10,0" />
@@ -280,7 +280,7 @@
                 </Border>
 
                 <!-- steps: list on top, the selected step's settings under it -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="≡" />
@@ -355,7 +355,7 @@
                 </Border>
 
                 <!-- playback -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="↻" />
@@ -386,7 +386,7 @@
                 </Border>
 
                 <!-- combine -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="⧉" />
@@ -404,7 +404,7 @@
                 </Border>
 
                 <!-- color watcher -->
-                <Border Style="{StaticResource Section}">
+                <Border Style="{StaticResource Section}" Tag="Fold">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />

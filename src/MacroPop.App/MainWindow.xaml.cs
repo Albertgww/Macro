@@ -44,67 +44,13 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ foldable sections
 
-    /// <summary>
-    /// Every card marked Tag="Fold" folds like a folder: click its header row (the first child) to hide or show
-    /// the rest. A ▾ / ▸ arrow is added on the right. Folded titles are saved in the settings.
-    /// </summary>
-    private void SetUpFolding()
+    /// <summary>Every card marked Tag="Fold" folds like a folder (see <see cref="Controls.Folding"/>).</summary>
+    private void SetUpFolding() => Controls.Folding.Apply(this, _vm.IsFolded, _vm.SetFolded);
+
+    private void Parts_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        foreach (var card in FindFoldCards(this))
-        {
-            if (card.Child is not Panel root || root.Children.Count < 2) continue;
-            var header = root.Children[0];
-            var title = FindHeadText(header) ?? "";
-            var dock = DockPanel.GetDock(header);
-            root.Children.RemoveAt(0);
-
-            var arrow = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-            arrow.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
-            DockPanel.SetDock(arrow, Dock.Right);
-            var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Open / close" };
-            row.Children.Add(arrow);
-            row.Children.Add(header);
-            DockPanel.SetDock(row, dock);
-            root.Children.Insert(0, row);
-
-            void Show(bool folded)
-            {
-                arrow.Text = folded ? "▸" : "▾";
-                for (int i = 1; i < root.Children.Count; i++)
-                    root.Children[i].Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
-            }
-            Show(_vm.IsFolded(title));
-            row.MouseLeftButtonDown += (_, e) =>
-            {
-                // buttons in the header (RESET ALL) keep working
-                for (var d = e.OriginalSource as DependencyObject; d is not null && !ReferenceEquals(d, row); d = VisualTreeHelper.GetParent(d))
-                    if (d is ButtonBase) return;
-                bool folded = !_vm.IsFolded(title);
-                _vm.SetFolded(title, folded);
-                Show(folded);
-                e.Handled = true;
-            };
-        }
-    }
-
-    private static IEnumerable<Border> FindFoldCards(DependencyObject parent)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
-        {
-            if (child is Border { Tag: "Fold" } b) yield return b;
-            foreach (var inner in FindFoldCards(child)) yield return inner;
-        }
-    }
-
-    /// <summary>The section title: the first TextBlock in the header that is not the icon.</summary>
-    private string? FindHeadText(object header)
-    {
-        var headStyle = (Style)FindResource("HeadText");
-        if (header is TextBlock t && ReferenceEquals(t.Style, headStyle)) return t.Text;
-        if (header is DependencyObject d)
-            foreach (var child in LogicalTreeHelper.GetChildren(d))
-                if (FindHeadText(child) is { } text) return text;
-        return null;
+        if ((sender as FrameworkElement)?.DataContext is Macro m) _vm.ToggleParts(m);
+        e.Handled = true;
     }
 
     // ------------------------------------------------------------------ window chrome + text size

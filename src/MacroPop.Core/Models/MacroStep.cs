@@ -212,7 +212,16 @@ public sealed class MousePathStep : MacroStep
 /// <summary>Starts another macro. Not waiting = both run at the same time.</summary>
 public sealed class RunMacroStep : MacroStep
 {
-    public string MacroId { get; set; } = "";
+    private string _macroId = "";
+    /// <summary>
+    /// The macro to run. Null is ignored: a drop-down whose list is being swapped writes null, and that must
+    /// not cut the link.
+    /// </summary>
+    public string MacroId
+    {
+        get => _macroId;
+        set { if (value is not null) _macroId = value; }
+    }
     /// <summary>Name shown in the editor; kept in sync with the macro when the config loads.</summary>
     public string MacroName { get; set; } = "";
     /// <summary>Wait until that macro is done before the next step.</summary>
