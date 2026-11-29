@@ -652,11 +652,13 @@ public sealed class AppController : IDisposable
     public void StopRecording()
     {
         if (!_recording) return;
+        // The moment the user stopped: the time since the last step becomes a WAIT at the end.
+        long stoppedAt = Environment.TickCount64;
         _workerActions.Enqueue(() =>
         {
             _recording = false;
             UpdateMoveQueueing();
-            var steps = _recorder.Stop();
+            var steps = _recorder.Stop(stoppedAt);
             _ui.BeginInvoke(() => FinishRecording(steps));
         });
     }

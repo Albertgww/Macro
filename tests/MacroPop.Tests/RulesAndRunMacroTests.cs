@@ -777,4 +777,112 @@ public class RulesAndRunMacroTests
         Assert.Equal(4, StepBlocks.BlockEnd(steps, 1));
         Assert.Equal(6, StepBlocks.BlockEnd(steps, 0));
     }
+
+    // ------------------------------------------------------------------ stop / stop if / start if
+
+    [Fact]
+    public async Task KeepChecking_If_with_stop_ends_a_macro_that_loops_forever()
+    {
+        var watch = If(0x00FF00, keep: true);
+        watch.Rule.Script = "stop";
+        var m = new Macro
+        {
+            Name = "m",
+            Playback = { LoopUntilStopped = true },
+            Steps = { watch, new EndIfStep(), new WaitStep { Ms = 30 } },
+        };
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0x00FF00;
+
+        var run = engine.Start(m)!;
+        var first = await Task.WhenAny(run, Task.Delay(3000));
+        Assert.Same(run, first);
+        Assert.False(engine.IsRunning(m.Id));
+    }
+
+    [Fact]
+    public async Task Stop_if_turns_another_IF_off_and_start_if_turns_it_on()
+    {
+        // "A" watches all the time and presses A while green. "B" (check here) runs first: stop if A.
+        Macro Make(string bScript)
+        {
+            var a = If(0x00FF00, keep: true);
+            a.Rule.Name = "A";
+            a.Rule.Script = "key A";
+            a.Rule.Repeat = RuleRepeat.WhileTrue;
+            a.Rule.StartDelayMs = 150; // B always gets there first
+            var b = If(0x00FF00);
+            b.Rule.Name = "B";
+            b.Rule.Script = bScript;
+            return new Macro { Name = "m", Steps = { a, new EndIfStep(), b, new EndIfStep(), new WaitStep { Ms = 500 } } };
+        }
+
+        var off = Make("stop if a");
+        var (engine, sink, _) = Setup(off);
+        sink.Pixel = 0x00FF00;
+        await engine.Start(off)!;
+        Assert.DoesNotContain("A", Downs(sink));
+
+        var on = Make("stop if A\nstart if A");
+        (engine, sink, _) = Setup(on);
+        sink.Pixel = 0x00FF00;
+        await engine.Start(on)!;
+        Assert.Contains("A", Downs(sink));
+    }
+
+    [Fact]
+    public async Task CheckHere_If_then_stop_ends_the_macro()
+    {
+        var f = If(0x00FF00);
+        f.Rule.Script = "key S";
+        f.Rule.After = RuleAfter.StopMacro;
+        var m = new Macro
+        {
+            Name = "m",
+            Playback = { LoopUntilStopped = true },
+            Steps = { f, new EndIfStep(), new KeyStep { Key = "G" } },
+        };
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0x00FF00;
+
+        var run = engine.Start(m)!;
+        Assert.Same(run, await Task.WhenAny(run, Task.Delay(3000)));
+        Assert.Equal(new[] { "S" }, Downs(sink)); // stopped before G
+    }
+
+    [Fact]
+    public async Task CheckHere_If_then_start_again_skips_the_rest_of_the_pass()
+    {
+        // IF green: key S, then start again. G after the box never runs; a later "stop" ends it.
+        var f = If(0x00FF00);
+        f.Rule.Script = "key S";
+        f.Rule.After = RuleAfter.RestartMacro;
+        var m = new Macro { Name = "m", Steps = { f, new EndIfStep(), new KeyStep { Key = "G" } } };
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0x00FF00;
+
+        var run = engine.Start(m)!;
+        await WaitFor(() => Downs(sink).Count(d => d == "S") >= 3);
+        engine.Stop(m.Id);
+        await run;
+        Assert.DoesNotContain("G", Downs(sink));
+    }
+
+    [Fact]
+    public async Task Stop_other_macro_stops_it()
+    {
+        var other = new Macro { Name = "other", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 20 } } };
+        var stopper = new Macro { Name = "stopper", Steps = { new WaitStep { Ms = 50 } } };
+        var f = If(0x00FF00);
+        f.Rule.Script = "stop other";
+        stopper.Steps.Insert(0, new EndIfStep());
+        stopper.Steps.Insert(0, f);
+        var (engine, sink, _) = Setup(other, stopper);
+        sink.Pixel = 0x00FF00;
+
+        var otherRun = engine.Start(other)!;
+        await engine.Start(stopper)!;
+        var first = await Task.WhenAny(otherRun, Task.Delay(3000));
+        Assert.Same(otherRun, first);
+    }
 }

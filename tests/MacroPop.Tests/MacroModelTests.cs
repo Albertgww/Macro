@@ -261,6 +261,52 @@ public class MacroModelTests
     }
 
     [Fact]
+    public void Recorder_KeepsTheTimeBeforeTheFirstStepAndAfterTheLastStep()
+    {
+        var r = new MacroRecorder(new RecordingSettings { IgnoreMouseMovement = true, MinWaitMs = 10 });
+        r.Start(1000);
+        r.Add(InputEvent.Key(0x41, true, 1400));
+        r.Add(InputEvent.Key(0x41, false, 1450));
+        r.Add(InputEvent.Key(KeyNames.LControl, true, 2000)); // stop hotkey modifier: trimmed
+        var steps = r.Stop(now: 2600);
+
+        Assert.Equal(new[]
+        {
+            "WAIT     400 ms",
+            "KEY      A [DOWN]",
+            "WAIT     50 ms",
+            "KEY      A [UP]",
+            "WAIT     1150 ms", // from the last kept step (1450) to stopping (2600)
+        }, steps.Select(s => s.Describe()));
+    }
+
+    [Fact]
+    public void Recorder_EndWaitGoesBeforeReleasingKeysStillHeld_AndStaysOutOfMousePaths()
+    {
+        var r = new MacroRecorder(new RecordingSettings { IgnoreMouseMovement = false, MinMoveIntervalMs = 0, MinWaitMs = 1 });
+        r.Start(0);
+        r.Add(InputEvent.Key(0x41, true, 100));
+        r.Add(InputEvent.Move(10, 10, 200));
+        r.Add(InputEvent.Move(20, 20, 300));
+        var steps = r.Stop(now: 1000);
+
+        Assert.IsType<WaitStep>(steps[0]);
+        Assert.Equal(100, ((WaitStep)steps[0]).Ms);
+        var path = steps.OfType<MousePathStep>().Single();
+        Assert.Equal(200, path.DurationMs); // key to last move; the 700 ms after it is not added to the MOVE
+        Assert.Equal(700, ((WaitStep)steps[^2]).Ms);
+        Assert.True(steps[^1] is KeyStep { Action: KeyAction.Up });
+    }
+
+    [Fact]
+    public void Recorder_EmptyRecordingStaysEmpty()
+    {
+        var r = new MacroRecorder(new RecordingSettings());
+        r.Start(0);
+        Assert.Empty(r.Stop(now: 5000));
+    }
+
+    [Fact]
     public void Recorder_RelativeToCursor_OffsetsCoordinates_AndThrottlesMoves()
     {
         var r = new MacroRecorder(new RecordingSettings { IgnoreMouseMovement = false, MinMoveIntervalMs = 15, CoordinateMode = CoordinateMode.RelativeToCursor });

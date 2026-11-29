@@ -36,6 +36,7 @@ public enum CoordinateMode
 [JsonDerivedType(typeof(RunMacroStep), "run")]
 [JsonDerivedType(typeof(IfStep), "if")]
 [JsonDerivedType(typeof(EndIfStep), "endIf")]
+[JsonDerivedType(typeof(ControlStep), "control")]
 public abstract class MacroStep
 {
     [JsonIgnore] public abstract string Kind { get; }
@@ -227,6 +228,33 @@ public sealed class MousePathStep : MacroStep
         }
         return result ?? steps;
     }
+}
+
+public enum ControlAction { StopMacro, StopIf, StartIf, StopOtherMacro }
+
+/// <summary>
+/// A script line that stops things: "stop" (the macro the script belongs to), "stop if Name" / "start if Name"
+/// (another IF box or variable stops or starts checking, for the rest of the run), or "stop Macro name"
+/// (another running macro).
+/// </summary>
+public sealed class ControlStep : MacroStep
+{
+    public ControlAction Action { get; set; }
+    /// <summary>The IF's name (stop if / start if) or the other macro's id (stop Macro name).</summary>
+    public string Target { get; set; } = "";
+    /// <summary>The other macro's name, for display.</summary>
+    public string TargetName { get; set; } = "";
+
+    /// <summary>Only made by scripts, so it is not in the editor's step list.</summary>
+    public override string Kind => "Stop";
+
+    public override string Describe() => Action switch
+    {
+        ControlAction.StopMacro => "STOP     this macro",
+        ControlAction.StopIf => $"STOP     IF {Target}",
+        ControlAction.StartIf => $"START    IF {Target}",
+        _ => $"STOP     {(TargetName.Length > 0 ? TargetName : Target)}",
+    };
 }
 
 /// <summary>Starts another macro. Not waiting = both run at the same time.</summary>
@@ -426,5 +454,60 @@ public static class StepBlocks
         if (i < 0 || i >= steps.Count || steps[i] is not IfStep) return i + 1;
         int end = Ends(steps)[i];
         return Math.Min(steps.Count, end + 1);
+    }
+
+    /// <summary>
+    /// Where ▲ / ▼ moves the step at <paramref name="i"/> (an IF takes its whole block along). It passes one row
+    /// you can see: a plain step, an IF or END IF line of an open box (so it goes into or out of that box), or a
+    /// whole folded box at once (so it never vanishes inside a folded box). Returns the moved part's new first
+    /// index, or -1 when it cannot move that way. <paramref name="count"/> is how many steps move.
+    /// </summary>
+    public static int MoveTarget(IReadOnlyList<MacroStep> steps, int i, int delta, out int count)
+    {
+        count = 0;
+        if (i < 0 || i >= steps.Count || delta == 0) return -1;
+        int end = BlockEnd(steps, i);
+        count = end - i;
+        var ends = Ends(steps);
+        if (delta < 0)
+        {
+            if (i == 0) return -1;
+            int j = i - 1;
+            // The row above is inside a folded box (or is its END IF): go above the outermost such box.
+            for (int p = 0; p < j; p++)
+                if (steps[p] is IfStep { Rule.Collapsed: true } && ends[p] >= j && ends[p] < i) { j = p; break; }
+            return j;
+        }
+        if (end >= steps.Count) return -1;
+        int below = steps[end] is IfStep { Rule.Collapsed: true } ? BlockEnd(steps, end) : end + 1;
+        return i + (below - end);
+    }
+
+    /// <summary>Move <paramref name="count"/> items at <paramref name="from"/> so the first lands at <paramref name="to"/>.</summary>
+    public static void MoveRange<T>(IList<T> list, int from, int count, int to)
+    {
+        if (to == from || count <= 0) return;
+        var part = new List<T>();
+        for (int k = 0; k < count; k++) { part.Add(list[from]); list.RemoveAt(from); }
+        for (int k = 0; k < count; k++) list.Insert(to + k, part[k]);
+    }
+
+    /// <summary>
+    /// Give the IFs in copied steps new ids, so they never clash with the IFs of the macro they are pasted into.
+    /// "Repeat until" links between the copied IFs follow the new ids; links to IFs that were not copied are kept.
+    /// </summary>
+    public static void FreshIds(IEnumerable<MacroStep> steps)
+    {
+        var rules = steps.OfType<IfStep>().Select(f => f.Rule)
+            .SelectMany(r => new[] { r }.Concat(r.Then ?? new List<MacroRule>())).ToList();
+        var map = new Dictionary<string, string>();
+        foreach (var r in rules)
+        {
+            var fresh = MacroRule.NewId();
+            if (!string.IsNullOrEmpty(r.Id)) map[r.Id] = fresh;
+            r.Id = fresh;
+        }
+        foreach (var r in rules)
+            if (r.UntilRuleId is { } u && map.TryGetValue(u, out var n)) r.UntilRuleId = n;
     }
 }

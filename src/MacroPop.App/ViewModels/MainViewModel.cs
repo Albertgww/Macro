@@ -87,8 +87,11 @@ public sealed class MainViewModel : ObservableObject
         AddIfWatchCommand = new RelayCommand(() => AddStep(MacroStep.IfWatchKind), () => SelectedMacro is not null);
         DeleteStepCommand = new RelayCommand(DeleteStep, () => SelectedStep is not null);
         DuplicateStepCommand = new RelayCommand(DuplicateStep, () => SelectedStep is not null);
-        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => SelectedStep is not null && Steps.IndexOf(SelectedStep) > 0);
-        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => SelectedStep is not null && Steps.IndexOf(SelectedStep) < Steps.Count - 1);
+        CopyStepsCommand = new RelayCommand(CopySteps, () => SelectedStep is not null);
+        CopyAllStepsCommand = new RelayCommand(CopyAllSteps, () => Steps.Count > 0);
+        PasteStepsCommand = new RelayCommand(PasteSteps, () => SelectedMacro is not null);
+        MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => CanMoveStep(-1));
+        MoveStepDownCommand = new RelayCommand(() => MoveStep(1), () => CanMoveStep(1));
         NewProfileCommand = new RelayCommand(NewProfile);
         DeleteProfileCommand = new RelayCommand(DeleteProfile, () => SelectedProfile is { IsGlobal: false });
         ExportProfileCommand = new RelayCommand(ExportProfile, () => SelectedProfile is not null);
@@ -421,6 +424,10 @@ public sealed class MainViewModel : ObservableObject
         .Select(m => new MacroChoice(m.Id, m.Name)).ToList();
 
     /// <summary>Finds a macro id by name (for "run"/"start" lines in rule scripts).</summary>
+    /// <summary>The selected macro has an IF (box or variable) with this name, for "stop if" / "start if".</summary>
+    public bool HasIfNamed(string name) =>
+        SelectedMacro?.AllRules().Any(r => r.Name.Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) == true;
+
     public string? FindMacroIdByName(string name) =>
         Config.Macros.FirstOrDefault(m => m.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
 
@@ -782,15 +789,70 @@ public sealed class MainViewModel : ObservableObject
         SelectedStep = copies[0];
     }
 
+    private bool CanMoveStep(int delta) =>
+        SelectedStep is { } s && StepBlocks.MoveTarget(Steps, Steps.IndexOf(s), delta, out _) >= 0;
+
+    /// <summary>
+    /// ▲ / ▼: an IF moves with its whole block. A step goes into or out of an open IF box one row at a time, and
+    /// jumps over a folded box in one go (it used to disappear inside it).
+    /// </summary>
     private void MoveStep(int delta)
     {
         if (SelectedStep is not { } s) return;
         int i = Steps.IndexOf(s);
-        // An IF moves with its whole block: the step before it goes after it, or the one after it goes before it.
-        int end = s is IfStep ? StepBlocks.BlockEnd(Steps, i) : i + 1;
-        if (delta < 0) { if (i == 0) return; Steps.Move(i - 1, end - 1); }
-        else { if (end >= Steps.Count) return; Steps.Move(end, i); }
+        int to = StepBlocks.MoveTarget(Steps, i, delta, out int count);
+        if (to < 0) return;
+        // ObservableCollection.Move keeps the rows (and the selection) instead of removing and adding them.
+        if (to < i) for (int k = 0; k < count; k++) Steps.Move(i + k, to + k);
+        else for (int k = 0; k < count; k++) Steps.Move(i, to + count - 1);
         SelectedStep = s;
+    }
+
+    // ------------------------------------------------------------------ copy / paste steps
+
+    /// <summary>The selected step (an IF with its whole box) for the clipboard.</summary>
+    private List<MacroStep> SelectedBlock()
+    {
+        if (SelectedStep is not { } s) return new();
+        int i = Steps.IndexOf(s);
+        if (i < 0) return new();
+        int end = s is IfStep ? StepBlocks.BlockEnd(Steps, i) : i + 1;
+        return Steps.Skip(i).Take(end - i).ToList();
+    }
+
+    private void CopySteps() => CopyToClipboard(SelectedBlock());
+
+    private void CopyAllSteps() => CopyToClipboard(Steps.ToList());
+
+    private void CopyToClipboard(List<MacroStep> steps)
+    {
+        if (SelectedMacro is not { } m || steps.Count == 0) return;
+        m.EnsureScreenSize(Input.InputSender.PrimaryScreenSize());
+        var text = StepClipboard.Copy(m, steps);
+        TryIo(() => Clipboard.SetText(text),
+            $"Copied {steps.Count} step{(steps.Count == 1 ? "" : "s")} · open another macro and paste (Ctrl+V)");
+    }
+
+    /// <summary>Paste copied steps (or every step of a macro copied with "Copy as text") after the selected step.</summary>
+    private void PasteSteps()
+    {
+        if (SelectedMacro is not { } m) return;
+        string text;
+        try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; }
+        catch (Exception) { text = ""; }
+        if (StepClipboard.Parse(text) is not { } pasted)
+        {
+            Controller.Flash("Nothing to paste · copy steps or a macro first", danger: true);
+            return;
+        }
+        int at = InsertIndex();
+        foreach (var s in pasted.Steps) Steps.Insert(at++, s);
+        SelectedStep = pasted.Steps[0];
+        string n = $"{pasted.Steps.Count} step{(pasted.Steps.Count == 1 ? "" : "s")}";
+        if (pasted.OtherScreenThan(m))
+            Controller.Flash($"Pasted {n} · made on {pasted.ScreenWidth}×{pasted.ScreenHeight}, this macro is {m.ScreenWidth}×{m.ScreenHeight}: check the spots", danger: true);
+        else
+            Controller.Flash($"Pasted {n}");
     }
 
     // ------------------------------------------------------------------ profiles
@@ -1182,6 +1244,9 @@ public sealed class MainViewModel : ObservableObject
     public ICommand AddIfWatchCommand { get; }
     public ICommand DeleteStepCommand { get; }
     public ICommand DuplicateStepCommand { get; }
+    public ICommand CopyStepsCommand { get; }
+    public ICommand CopyAllStepsCommand { get; }
+    public ICommand PasteStepsCommand { get; }
     public ICommand MoveStepUpCommand { get; }
     public ICommand MoveStepDownCommand { get; }
     public ICommand NewProfileCommand { get; }

@@ -12,7 +12,10 @@ public sealed class MacroRecorder
 {
     private readonly RecordingSettings _settings;
     private readonly List<MacroStep> _steps = new();
+    /// <summary>When each step in <see cref="_steps"/> happened (same order).</summary>
+    private readonly List<long> _times = new();
     private readonly HashSet<int> _down = new();
+    private long _startTime;
     private long _lastEventTime;
     private long _lastMoveTime = long.MinValue;
     private int _originX, _originY;
@@ -26,7 +29,9 @@ public sealed class MacroRecorder
     public void Start(long now, int originX = 0, int originY = 0)
     {
         _steps.Clear();
+        _times.Clear();
         _down.Clear();
+        _startTime = now;
         _lastEventTime = now;
         _lastMoveTime = long.MinValue;
         _originX = _settings.CoordinateMode == CoordinateMode.Absolute ? 0 : originX;
@@ -86,16 +91,23 @@ public sealed class MacroRecorder
         if (step is null) return;
         long gap = e.Time - _lastEventTime;
         if (_steps.Count > 0 && gap >= _settings.MinWaitMs)
+        {
             _steps.Add(new WaitStep { Ms = (int)Math.Min(gap, int.MaxValue) });
+            _times.Add(e.Time);
+        }
         _steps.Add(step);
+        _times.Add(e.Time);
         _lastEventTime = e.Time;
     }
 
     /// <summary>
     /// Stop and return the steps. Keys still held at the end (typically the modifiers of the stop hotkey)
     /// are trimmed from the tail, so the macro never leaves a key stuck down.
+    /// With <paramref name="now"/> (the moment recording was stopped), the time from starting the recording
+    /// to the first step becomes a WAIT at the start, and the time from the last step to stopping becomes a
+    /// WAIT at the end, so the macro plays with the same timing as it was recorded.
     /// </summary>
-    public List<MacroStep> Stop()
+    public List<MacroStep> Stop(long? now = null)
     {
         IsRecording = false;
         var result = new List<MacroStep>(_steps);
@@ -112,14 +124,29 @@ public sealed class MacroRecorder
             }
             break;
         }
+        long firstTime = result.Count > 0 ? _times[0] : _startTime;
+        long lastTime = result.Count > 0 ? _times[result.Count - 1] : _startTime;
 
         // Any other key still down (pressed mid-recording, never released): release it at the end.
         var stillDown = _down.Where(vk => result.Any(s => s is KeyStep { Action: KeyAction.Down } k && k.Key == KeyNames.GetName(vk))).ToList();
-        foreach (var vk in stillDown)
-            result.Add(new KeyStep { Key = KeyNames.GetName(vk), Action = KeyAction.Up });
+        var releases = stillDown.Select(vk => (MacroStep)new KeyStep { Key = KeyNames.GetName(vk), Action = KeyAction.Up }).ToList();
+        bool any = result.Count > 0;
 
         _steps.Clear();
+        _times.Clear();
         _down.Clear();
-        return MousePathStep.Collapse(result);
+
+        // Waits at the start and end go in after mouse paths are made, so they stay WAIT steps and never
+        // slow down a MOVE.
+        var steps = MousePathStep.Collapse(result);
+        if (any && now is long end)
+        {
+            long lead = firstTime - _startTime;
+            if (lead >= Math.Max(1, _settings.MinWaitMs)) steps.Insert(0, new WaitStep { Ms = (int)Math.Min(lead, int.MaxValue) });
+            long tail = end - lastTime;
+            if (tail >= Math.Max(1, _settings.MinWaitMs)) steps.Add(new WaitStep { Ms = (int)Math.Min(tail, int.MaxValue) });
+        }
+        steps.AddRange(releases);
+        return steps;
     }
 }

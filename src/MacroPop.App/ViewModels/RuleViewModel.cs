@@ -334,7 +334,7 @@ public sealed class RuleViewModel : ObservableObject
         }
     }
 
-    public enum StepKind { Click, RightClick, DoubleClick, Move, Key, Type, Wait, RunMacro, StartMacro }
+    public enum StepKind { Click, RightClick, DoubleClick, Move, Key, Type, Wait, RunMacro, StartMacro, StopMacro, StopIf, StartIf, StopOtherMacro }
 
     public static IReadOnlyList<Choice<StepKind>> StepKinds { get; } = new[]
     {
@@ -347,6 +347,10 @@ public sealed class RuleViewModel : ObservableObject
         new Choice<StepKind>(StepKind.Wait, "Wait"),
         new Choice<StepKind>(StepKind.RunMacro, "Run a macro (wait for it)"),
         new Choice<StepKind>(StepKind.StartMacro, "Start a macro (same time)"),
+        new Choice<StepKind>(StepKind.StopMacro, "Stop this macro"),
+        new Choice<StepKind>(StepKind.StopIf, "Stop another IF (it stops checking)"),
+        new Choice<StepKind>(StepKind.StartIf, "Start an IF again"),
+        new Choice<StepKind>(StepKind.StopOtherMacro, "Stop another macro"),
     };
 
     private StepKind _addKind = StepKind.Click;
@@ -354,14 +358,30 @@ public sealed class RuleViewModel : ObservableObject
     public StepKind AddKind
     {
         get => _addKind;
-        set { if (Set(ref _addKind, value)) Raise(nameof(AddNeedsMacro)); }
+        set
+        {
+            if (!Set(ref _addKind, value)) return;
+            Raise(nameof(AddNeedsMacro));
+            Raise(nameof(AddNeedsIf));
+            if (AddNeedsIf) { Raise(nameof(IfNames)); if (_addIf.Length == 0) AddIf = IfNames.FirstOrDefault() ?? ""; }
+        }
     }
 
     public bool AddNeedsSpot => _addKind is StepKind.Click or StepKind.RightClick or StepKind.DoubleClick or StepKind.Move;
-    public bool AddNeedsMacro => _addKind is StepKind.RunMacro or StepKind.StartMacro;
+    public bool AddNeedsMacro => _addKind is StepKind.RunMacro or StepKind.StartMacro or StepKind.StopOtherMacro;
+    public bool AddNeedsIf => _addKind is StepKind.StopIf or StepKind.StartIf;
 
     private string _addMacro = "";
     public string AddMacro { get => _addMacro; set { if (value is not null) Set(ref _addMacro, value); } }
+
+    /// <summary>The names of the macro's other IFs, for "stop if" / "start if" (IFs without a name can't be picked).</summary>
+    public IReadOnlyList<string> IfNames => _owner.AllRuleVms
+        .Where(r => r != this && r.Rule.Name.Trim().Length > 0)
+        .Select(r => r.Rule.Name.Trim())
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private string _addIf = "";
+    public string AddIf { get => _addIf; set { if (value is not null) Set(ref _addIf, value); } }
 
     /// <summary>The line "+ ADD" writes; <paramref name="spot"/> is the picked spot for mouse steps.</summary>
     public string NewLine((int X, int Y)? spot = null)
@@ -377,6 +397,10 @@ public sealed class RuleViewModel : ObservableObject
             StepKind.Type => "type hello",
             StepKind.Wait => "wait 1000",
             StepKind.RunMacro => "run " + _addMacro,
+            StepKind.StopMacro => "stop",
+            StepKind.StopIf => "stop if " + _addIf,
+            StepKind.StartIf => "start if " + _addIf,
+            StepKind.StopOtherMacro => "stop " + _addMacro,
             _ => "start " + _addMacro,
         };
     }
@@ -394,7 +418,7 @@ public sealed class RuleViewModel : ObservableObject
     {
         get
         {
-            var r = StepScript.Parse(Rule.Script, _owner.FindMacroIdByName);
+            var r = StepScript.Parse(Rule.Script, _owner.FindMacroIdByName, _owner.HasIfNamed);
             if (!r.Ok) return string.Join("\n", r.Errors.Select(e => e.StartsWith("line ") ? "Line " + e[5..] : e));
             return r.Steps.Count == 0 ? "Nothing to do yet: add a step below." : "";
         }

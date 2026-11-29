@@ -12,6 +12,9 @@ namespace MacroPop.Core.Models;
 /// key E                  key ctrl+c              key down shift   key up shift
 /// type hello world       wait 1500               wait 1.5s        scroll -3
 /// run Other macro        (runs it and waits)     start Other macro (runs it at the same time)
+/// stop                   (stops this macro)      stop Other macro  (stops that macro)
+/// stop if Level up       (that IF stops checking for the rest of the run)
+/// start if Level up      (it checks again)
 /// # a comment
 /// </code>
 /// </summary>
@@ -20,15 +23,17 @@ public static class StepScript
     public const string Help =
         "click 1480,45 · click right 200,300 · double 10,10 · move 500,400 · mouse down left · mouse up left · " +
         "key E · key ctrl+c · key down shift · key up shift · type hello · wait 1500 · wait 1.5s · scroll -3 · " +
-        "run Macro name (waits) · start Macro name (same time) · # comment";
+        "run Macro name (waits) · start Macro name (same time) · stop (this macro) · stop Macro name · " +
+        "stop if IF name · start if IF name · # comment";
 
     public sealed record Result(List<MacroStep> Steps, List<string> Errors)
     {
         public bool Ok => Errors.Count == 0;
     }
 
-    /// <param name="findMacroId">Looks up a macro id by name for "run"/"start"; null = those lines are errors.</param>
-    public static Result Parse(string? text, Func<string, string?>? findMacroId = null)
+    /// <param name="findMacroId">Looks up a macro id by name for "run"/"start"/"stop"; null = those lines are errors.</param>
+    /// <param name="ifExists">Whether the macro has an IF with this name, for "stop if"/"start if"; null = not checked.</param>
+    public static Result Parse(string? text, Func<string, string?>? findMacroId = null, Func<string, bool>? ifExists = null)
     {
         var steps = new List<MacroStep>();
         var errors = new List<string>();
@@ -37,13 +42,23 @@ public static class StepScript
         {
             var line = lines[n].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
-            try { steps.AddRange(ParseLine(line, findMacroId)); }
+            try { steps.AddRange(ParseLine(line, findMacroId, ifExists)); }
             catch (FormatException ex) { errors.Add($"line {n + 1}: {ex.Message}"); }
         }
         return new Result(steps, errors);
     }
 
-    private static IEnumerable<MacroStep> ParseLine(string line, Func<string, string?>? findMacroId)
+    /// <summary>"if Name" after stop/start: the IF's name, or null when the line is about a macro.</summary>
+    private static string? IfName(string[] words, string rest, string cmd, Func<string, bool>? ifExists)
+    {
+        if (words.Length == 0 || !words[0].Equals("if", StringComparison.OrdinalIgnoreCase)) return null;
+        var name = rest[2..].Trim();
+        if (name.Length == 0) throw new FormatException($"write '{cmd} if' and the IF's name");
+        if (ifExists is not null && !ifExists(name)) throw new FormatException($"no IF called '{name}' (give the IF a name first)");
+        return name;
+    }
+
+    private static IEnumerable<MacroStep> ParseLine(string line, Func<string, string?>? findMacroId, Func<string, bool>? ifExists)
     {
         int sp = line.IndexOf(' ');
         var cmd = (sp < 0 ? line : line[..sp]).ToLowerInvariant();
@@ -113,6 +128,21 @@ public static class StepScript
                 if (!int.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out var notches))
                     throw new FormatException("write 'scroll 3' (up) or 'scroll -3' (down)");
                 yield return new ScrollStep { Delta = notches * 120 };
+                break;
+            case "stop":
+            {
+                if (rest.Length == 0) { yield return new ControlStep { Action = ControlAction.StopMacro }; break; }
+                if (IfName(words, rest, cmd, ifExists) is { } ifName)
+                {
+                    yield return new ControlStep { Action = ControlAction.StopIf, Target = ifName };
+                    break;
+                }
+                var id = findMacroId?.Invoke(rest) ?? throw new FormatException($"no macro called '{rest}'");
+                yield return new ControlStep { Action = ControlAction.StopOtherMacro, Target = id, TargetName = rest };
+                break;
+            }
+            case "start" when IfName(words, rest, cmd, ifExists) is { } startIf:
+                yield return new ControlStep { Action = ControlAction.StartIf, Target = startIf };
                 break;
             case "run":
             case "start":
@@ -187,6 +217,13 @@ public static class StepScript
                 WaitStep w => $"wait {w.Ms}",
                 ScrollStep sc => $"scroll {sc.Delta / 120}",
                 RunMacroStep r => (r.Wait ? "run " : "start ") + (macroName?.Invoke(r.MacroId) ?? r.MacroName),
+                ControlStep cs => cs.Action switch
+                {
+                    ControlAction.StopMacro => "stop",
+                    ControlAction.StopIf => "stop if " + cs.Target,
+                    ControlAction.StartIf => "start if " + cs.Target,
+                    _ => "stop " + (macroName?.Invoke(cs.Target) ?? cs.TargetName),
+                },
                 _ => "# " + s.Describe(),
             };
             sb.AppendLine(line);

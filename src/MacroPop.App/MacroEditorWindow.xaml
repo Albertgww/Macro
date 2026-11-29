@@ -345,12 +345,19 @@
                     <TextBlock Text="{Binding ScriptErrors}" Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
                                Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
                     <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Content="● REC" Margin="6,0,0,0" Click="RecordScript_Click"
+                                Style="{StaticResource Btn.Danger}"
+                                ToolTip="Record keys and clicks and write them at the end of this script. Starts in 3 s (Shift-click: at once). Stop with the record hotkey or the pop-up trigger." />
                         <Button DockPanel.Dock="Right" Content="+ ADD" Margin="6,0,0,0" Click="AddStep_Click"
                                 ToolTip="Add this step at the end. Mouse steps: hold the mouse on the spot for 3 seconds." />
                         <ComboBox DockPanel.Dock="Right" Width="130" Margin="6,0,0,0" MaxDropDownHeight="320"
                                   Visibility="{Binding AddNeedsMacro, Converter={StaticResource BoolToVis}}"
                                   ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
                                   DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding AddMacro}" />
+                        <ComboBox DockPanel.Dock="Right" Width="130" Margin="6,0,0,0" MaxDropDownHeight="320"
+                                  Visibility="{Binding AddNeedsIf, Converter={StaticResource BoolToVis}}"
+                                  ItemsSource="{Binding IfNames}" SelectedItem="{Binding AddIf}"
+                                  ToolTip="Which IF. Only IFs with a NAME show here." />
                         <ComboBox ItemsSource="{x:Static vm:RuleViewModel.StepKinds}" DisplayMemberPath="Name"
                                   SelectedValuePath="Value" SelectedValue="{Binding AddKind}" MaxDropDownHeight="400" />
                     </DockPanel>
@@ -427,17 +434,28 @@
                                  ToolTip="If it is not there yet, keep looking this long before skipping the block" />
                         <Border />
                     </DockPanel>
-                    <StackPanel Margin="0,6,0,0" Visibility="{Binding KeepChecking, Converter={StaticResource BoolToVis}}">
-                        <DockPanel>
+                    <StackPanel Margin="0,6,0,0">
+                        <DockPanel Margin="0,0,0,4" Visibility="{Binding KeepChecking, Converter={StaticResource BoolToVis}}">
                             <TextBlock DockPanel.Dock="Left" Text="When" Width="54" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
                             <ComboBox ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
                                       SelectedValuePath="Value" SelectedValue="{Binding Repeat}" />
                         </DockPanel>
-                        <DockPanel Margin="0,4,0,0">
+                        <!-- check here and keep checking: after its steps, carry on, start the macro again or stop it -->
+                        <DockPanel>
                             <TextBlock DockPanel.Dock="Left" Text="Then" Width="54" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
                             <ComboBox ItemsSource="{x:Static vm:RuleViewModel.AfterChoices}" DisplayMemberPath="Name"
-                                      SelectedValuePath="Value" SelectedValue="{Binding After}" />
+                                      SelectedValuePath="Value" SelectedValue="{Binding After}"
+                                      ToolTip="After this IF's steps: go on, start the macro again from the top, or stop the macro" />
                         </DockPanel>
+                        <!-- keep checking: the main macro is paused while this IF does its steps, or runs on at the same time -->
+                        <CheckBox Content="Pause the main macro while doing this" IsChecked="{Binding PauseMacro}" Margin="0,6,0,0"
+                                  Visibility="{Binding KeepChecking, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="On: the main macro (and what it started) waits at a safe point, lets go of held keys, and goes on when this IF is done. Off: both run at the same time." />
+                        <!-- check here is part of the main macro, so the macro always waits for it -->
+                        <CheckBox Content="Pause the main macro while doing this" IsChecked="True" IsEnabled="False" Margin="0,6,0,0"
+                                  Visibility="{Binding CheckHere, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="A check-here IF is part of the main macro, so the macro always waits for it. Switch to keep checking to let both run at the same time."
+                                  ToolTipService.ShowOnDisabled="True" />
                     </StackPanel>
                     <!-- THEN IF stages: each waits for its own spot, then does its own steps -->
                     <ItemsControl ItemsSource="{Binding Stages}">
@@ -466,8 +484,6 @@
                             ToolTip="After these steps: wait until another spot shows up, then do more steps. Hold the mouse over the spot for 3 seconds." />
                     <Expander Header="More options" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
                         <StackPanel Margin="0,6,0,0">
-                            <CheckBox Content="Pause the macro while doing this" IsChecked="{Binding PauseMacro}" Margin="0,0,0,6" Visibility="{Binding KeepChecking, Converter={StaticResource BoolToVis}}"
-                                      ToolTip="Off: the steps run at the same time as the macro" />
                             <CheckBox Content="Put the mouse back where it was" IsChecked="{Binding ReturnCursor}" />
                             <!-- number options: label on the left, a small box on the right -->
                             <Grid Margin="0,6,0,0">
@@ -584,6 +600,9 @@
                             <Button DockPanel.Dock="Right" Content="● REC" Click="Record_Click" Margin="6,0,0,0"
                                     Style="{StaticResource Btn.Danger}"
                                     ToolTip="Record keys and clicks and put them after the selected step. Starts in 3 s (Shift-click: at once). Stop with the record hotkey or the pop-up trigger." />
+                            <Button DockPanel.Dock="Right" Content="PASTE" Command="{Binding PasteStepsCommand}" Margin="6,0,0,0"
+                                    Style="{StaticResource Btn.Dim}"
+                                    ToolTip="Paste steps copied from another macro (right-click a step, Copy to clipboard, or Ctrl+C) after the selected step" />
                             <Button DockPanel.Dock="Right" Content="+ ADD" Command="{Binding AddStepCommand}" Margin="6,0,0,0"
                                     ToolTip="Insert this kind of step after the selected one" />
                             <ComboBox ItemsSource="{Binding StepKinds}" SelectedItem="{Binding NewStepKind}"
@@ -608,12 +627,21 @@
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.InputBindings>
                                     <KeyBinding Key="Delete" Command="{Binding DeleteStepCommand}" />
+                                    <KeyBinding Key="C" Modifiers="Control" Command="{Binding CopyStepsCommand}" />
+                                    <KeyBinding Key="V" Modifiers="Control" Command="{Binding PasteStepsCommand}" />
                                 </ListBox.InputBindings>
                                 <ListBox.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Move up" InputGestureText="Ctrl+Up" Command="{Binding MoveStepUpCommand}" />
                                         <MenuItem Header="Move down" InputGestureText="Ctrl+Down" Command="{Binding MoveStepDownCommand}" />
                                         <MenuItem Header="Copy this step" Command="{Binding DuplicateStepCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Copy to clipboard" InputGestureText="Ctrl+C" Command="{Binding CopyStepsCommand}"
+                                                  ToolTip="Copy this step (an IF with its whole box) to paste into another macro" />
+                                        <MenuItem Header="Copy all steps" Command="{Binding CopyAllStepsCommand}" />
+                                        <MenuItem Header="Paste steps here" InputGestureText="Ctrl+V" Command="{Binding PasteStepsCommand}"
+                                                  ToolTip="Paste copied steps, or a whole macro copied with Copy as text, after this step" />
+                                        <Separator />
                                         <MenuItem Header="Record steps after this one" Click="Record_Click" />
                                         <Separator />
                                         <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding DeleteStepCommand}" />

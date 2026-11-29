@@ -557,10 +557,44 @@ public partial class MacroEditorWindow : Window
     /// </summary>
     private void Record_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.SelectedMacro is not { } macro || _recordArmed) return;
+        if (_vm.SelectedMacro is not { } macro) return;
+        RecordThen(macro.Name, steps =>
+        {
+            int n = ReferenceEquals(_vm.SelectedMacro, macro) ? _vm.InsertSteps(steps) : 0;
+            _vm.Controller.Flash(n == 0 ? "Nothing recorded" : $"✓ Added {n} recorded steps");
+            if (n > 0 && _vm.SelectedStep is { } last) StepList.ScrollIntoView(last);
+        });
+    }
+
+    /// <summary>
+    /// ● REC under a DO THIS script (of an IF box or a THEN IF): record keys and clicks and write them as script
+    /// lines at the end, so the script does not have to be typed.
+    /// </summary>
+    private void RecordScript_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleOf(sender) is not { } r || _vm.SelectedMacro is not { } macro) return;
+        RecordThen((r.Rule.Name.Length > 0 ? r.Rule.Name : "IF") + " · DO THIS", steps =>
+        {
+            if (!ReferenceEquals(_vm.SelectedMacro, macro) || steps.Count == 0) { _vm.Controller.Flash("Nothing recorded"); return; }
+            // Recorded in this screen's pixels; scripts use the macro's own coordinates.
+            MainViewModel.ScreenScaleOf(macro).InvertSteps(steps);
+            var lines = Core.Models.StepScript.Format(steps, id => _vm.Config.FindMacro(id)?.Name).TrimEnd();
+            if (lines.Length == 0) { _vm.Controller.Flash("Nothing recorded"); return; }
+            r.AppendLine(lines);
+            _vm.Controller.Flash($"✓ Added {lines.Split('\n').Length} recorded lines");
+        });
+    }
+
+    /// <summary>
+    /// Record keys and clicks, then hand them to <paramref name="done"/>. The editor gets out of the way and
+    /// recording starts after 3 seconds (Shift-click: at once), so switching to the other window is not recorded.
+    /// </summary>
+    private void RecordThen(string label, Action<List<MacroStep>> done)
+    {
+        if (_recordArmed) return;
         if (_vm.Controller.IsSuspended) { _vm.Controller.Flash("Hooks are paused · turn them on to record", danger: true); return; }
         _recordArmed = true;
-        string name = macro.Name;
+        string name = label;
         WindowState = WindowState.Minimized;
 
         void Begin()
@@ -570,9 +604,7 @@ public partial class MacroEditorWindow : Window
                 _recordArmed = false;
                 WindowState = WindowState.Normal;
                 Activate();
-                int n = ReferenceEquals(_vm.SelectedMacro, macro) ? _vm.InsertSteps(steps) : 0;
-                _vm.Controller.Flash(n == 0 ? "Nothing recorded" : $"✓ Added {n} recorded steps");
-                if (n > 0 && _vm.SelectedStep is { } last) StepList.ScrollIntoView(last);
+                done(steps);
             });
             if (!started)
             {

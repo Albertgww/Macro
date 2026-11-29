@@ -97,6 +97,12 @@ input like every macro tool. The source code is all in this repository.
 - **TEXT SIZE** on the General page makes the text bigger; the window keeps its size and the pages scroll.
 - Steps: Key (press/down/up), Text, Mouse Click, Mouse Move, Scroll, Wait, Wait for key, Wait for pixel color.
   Insert, reorder (▲ ▼, shown when a step is selected), copy and delete steps. Edit delays and coordinates.
+  A step goes into or out of an open IF box one row at a time and jumps over a folded box in one go.
+- **Copy steps to another macro:** right-click a step, **Copy to clipboard** (`Ctrl+C`; an IF copies its whole
+  box) or **Copy all steps**. In the other macro press **PASTE** (or `Ctrl+V`): the steps go after the selected
+  one. A macro copied with **Copy as text** in the library pastes as its steps too.
+- **Recording** keeps the time from starting the recording to the first step, and from the last step to stopping,
+  as WAIT steps at the start and the end.
 - **Add a shortcut:** open it under the step list, click the box and press e.g. `Ctrl+Shift+S`; the matching key
   down/press/up steps are added.
 - **Pick position:** click and move steps have a button that reads the cursor position after 3 seconds.
@@ -109,8 +115,14 @@ input like every macro tool. The source code is all in this repository.
   and ends at its END IF; boxes can go inside boxes, as deep as you like. When its checks hold it does its own
   DO THIS script, then the steps inside the box, then each THEN IF in turn. "Check here" looks once when the macro
   gets to it (or waits up to a set time); "keep checking" watches in the background while the macro is inside the
-  box around it (the whole run at the top level). **More options** in a box: pause the macro, put the mouse back,
-  hold, wait between, most times, ignore after start, color closeness, check every.
+  box around it (the whole run at the top level). **Then**: carry on, start the macro again from the top, or stop
+  it. **Pause the main macro while doing this** (keep checking; a check-here IF is part of the macro, so it always
+  waits). **More options** in a box: put the mouse back, hold, wait between, most times, ignore after start,
+  color closeness, check every.
+- **DO THIS script:** one step per line, typed, added with **+ ADD**, or recorded with **● REC** (do the clicks and
+  keys yourself; they are written as lines). Besides clicks, keys, waits and `run`/`start` a macro, a script can
+  `stop` (this macro), `stop Macro name` (another macro), `stop if IF name` (that IF stops checking for the rest of
+  the run) and `start if IF name` (it checks again). Only IFs with a NAME can be stopped or started.
 - A check is either one pixel's color (◎, hold the mouse over it for 3 seconds) or an area (▭ or **+ ADD AREA**: drag a box over
   the screen, like selecting on the desktop). An area check is true when the area looks the same as when it was
   picked; "same when at least N % matches" sets how strict it is. The editor shows live whether each check holds.

@@ -220,6 +220,8 @@ public sealed class PlaybackEngine
                     // First look, or its IF block was entered again: start fresh (its counts for this run stay).
                     st.Seen = w; st.Before = false; st.Since = 0; st.Pending = false; st.Steps = w.Body;
                 }
+                // Stopped by another IF's "stop if": not checked until a "start if" turns it on again.
+                if (run.IsIfOff(rule)) { st.Before = false; st.Since = 0; st.Pending = false; continue; }
                 if (now < st.Due) continue;
                 st.Due = now + Math.Max(10, rule.CheckMs);
                 if (rule.MaxTimes > 0 && st.Count >= rule.MaxTimes) continue;
@@ -259,7 +261,9 @@ public sealed class PlaybackEngine
                 }
                 st.Fired = true;
                 st.Count++;
-                RunRule(run, ctx, rule, st.Steps);
+                // Another IF's "stop if" can cut this script off; the others keep checking.
+                try { RunRule(run, ctx, rule, st.Steps); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
                 now = Environment.TickCount64;
                 st.LastFired = now;
                 bool still = Holds(rule, ctx);
@@ -350,13 +354,16 @@ public sealed class PlaybackEngine
                     {
                         int end = Math.Min(ends[i], to);
                         bool watched = main && f.KeepChecking;
-                        if (!watched && f.Rule.Enabled && IfHolds(f, c))
+                        if (!watched && f.Rule.Enabled && !c.Run.Main.IsIfOff(f.Rule) && IfHolds(f, c))
                         {
                             // The box's own script (with its Repeat), then the steps inside the box, then its THEN IFs.
                             var script = IfScript(f);
                             if (script.Count > 0) DoSteps(script, UntilOf(f.Rule, c.Run.Macro.AllRules(), c), c);
                             if (!RunRange(steps, ends, i + 1, end, c, main, until)) return false;
                             RunStages(f.Rule, c.Run.Macro.AllRules(), c, c);
+                            // "Then", like a keep-checking IF: carry on, start the macro again from the top, or stop it.
+                            if (f.Rule.After == RuleAfter.StopMacro) { c.Run.Main.Cancel(); c.Token.ThrowIfCancellationRequested(); }
+                            else if (f.Rule.After == RuleAfter.RestartMacro) { c.Run.Main.RestartPass(); c.Token.ThrowIfCancellationRequested(); }
                         }
                         i = end; // past its END IF
                         break;
@@ -446,7 +453,8 @@ public sealed class PlaybackEngine
             var cursor = _sink.GetCursorPosition();
             var held = paused.Select(r => (Run: r, Keys: r.LetGoOfHeld(_sink))).ToList();
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var actor = new Run(owner.Macro, cts);
+            var actor = new Run(owner.Macro, cts) { Owner = owner };
+            owner.SetActing(rule, actor);
             bool done = false;
             try
             {
@@ -458,6 +466,7 @@ public sealed class PlaybackEngine
             }
             finally
             {
+                owner.SetActing(rule, null);
                 actor.ReleaseHeld(_sink);
                 if (rule.ReturnCursor) _sink.MoveTo(cursor.X, cursor.Y);
                 // After the steps: carry on (press the held keys again), start the macro again from the top, or stop it.
@@ -585,6 +594,36 @@ public sealed class PlaybackEngine
                 break;
             }
 
+            case ControlStep cs:
+            {
+                var main = c.Run.Main;
+                switch (cs.Action)
+                {
+                    case ControlAction.StopMacro:
+                        main.Cancel();
+                        c.Token.ThrowIfCancellationRequested();
+                        break;
+                    case ControlAction.StopIf:
+                    case ControlAction.StartIf:
+                    {
+                        var named = main.Macro.AllRules()
+                            .Where(r => r.Name.Trim().Equals(cs.Target.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (named.Count == 0) throw new InvalidOperationException($"no IF called '{cs.Target}'.");
+                        bool off = cs.Action == ControlAction.StopIf;
+                        main.SetIfOff(cs.Target, off);
+                        // Cut off its script if it is running now (not this one's own: it finishes).
+                        if (off)
+                            foreach (var r in named)
+                                if (main.ActorOf(r) is { } actor && !ReferenceEquals(actor, c.Run)) actor.Cancel();
+                        break;
+                    }
+                    case ControlAction.StopOtherMacro:
+                        Stop(cs.Target);
+                        break;
+                }
+                break;
+            }
+
             default:
                 throw new NotSupportedException(step.GetType().Name);
         }
@@ -659,6 +698,27 @@ public sealed class PlaybackEngine
 
         public Run(Macro macro, CancellationTokenSource cts) { Macro = macro; _cts = cts; Token = cts.Token; }
         public Macro Macro { get; }
+
+        /// <summary>For a variable's script run: the macro's own run it belongs to.</summary>
+        public Run? Owner { get; init; }
+        /// <summary>The macro's own run (this one, or the one a variable's script belongs to).</summary>
+        public Run Main => Owner ?? this;
+
+        // "stop if Name": IFs that stopped checking for the rest of this run (by name).
+        private readonly ConcurrentDictionary<string, byte> _offIfs = new(StringComparer.OrdinalIgnoreCase);
+        public bool IsIfOff(MacroRule r) => r.Name.Trim().Length > 0 && _offIfs.ContainsKey(r.Name.Trim());
+        public void SetIfOff(string name, bool off)
+        {
+            if (off) _offIfs[name.Trim()] = 0; else _offIfs.TryRemove(name.Trim(), out _);
+        }
+
+        // The variable scripts running right now, so "stop if" can cut one off midway.
+        private readonly ConcurrentDictionary<MacroRule, Run> _acting = new();
+        public void SetActing(MacroRule r, Run? actor)
+        {
+            if (actor is null) _acting.TryRemove(r, out _); else _acting[r] = actor;
+        }
+        public Run? ActorOf(MacroRule r) => _acting.TryGetValue(r, out var a) ? a : null;
         public CancellationToken Token { get; }
         public double ActiveMs => _active.Elapsed.TotalMilliseconds;
         public bool IsStopping => Token.IsCancellationRequested || _finished.IsSet;
