@@ -9,11 +9,12 @@ public sealed class RuleViewModel : ObservableObject
     private string _now = "";
     private bool _nowMatch;
 
-    public RuleViewModel(MainViewModel owner, MacroRule rule, RuleViewModel? parent = null)
+    public RuleViewModel(MainViewModel owner, MacroRule rule, RuleViewModel? parent = null, IfStep? step = null)
     {
         _owner = owner;
         Rule = rule;
         Parent = parent;
+        Step = step;
         if (string.IsNullOrEmpty(rule.Id)) rule.Id = MacroRule.NewId();
         rule.MoreChecks ??= new();
         Checks.Add(new CheckViewModel(this, rule, null));
@@ -22,6 +23,39 @@ public sealed class RuleViewModel : ObservableObject
     }
 
     public MacroRule Rule { get; }
+
+    // ------------------------------------------------------------------ IF block in the steps
+
+    /// <summary>Set when this edits an IF block in the step list (its checks live in <see cref="Rule"/>).</summary>
+    public IfStep? Step { get; }
+
+    public static IReadOnlyList<Choice<bool>> HowChoices { get; } = new[]
+    {
+        new Choice<bool>(false, "Check once, when the macro gets here"),
+        new Choice<bool>(true, "Keep checking (while in the block around it)"),
+    };
+
+    /// <summary>IF block: false = check once here, true = keep checking in the background.</summary>
+    public bool KeepChecking
+    {
+        get => Step?.KeepChecking ?? false;
+        set
+        {
+            if (Step is null || Step.KeepChecking == value) return;
+            Step.KeepChecking = value;
+            Raise();
+            Raise(nameof(CheckHere));
+            Changed();
+        }
+    }
+    public bool CheckHere => !KeepChecking;
+
+    /// <summary>IF block, check here: wait up to this long for it (0 = look once).</summary>
+    public int WaitMs
+    {
+        get => Step?.WaitMs ?? 0;
+        set { if (Step is null) return; Step.WaitMs = Math.Max(0, value); Changed(); }
+    }
 
     // ------------------------------------------------------------------ THEN IF stages
 
@@ -255,7 +289,7 @@ public sealed class RuleViewModel : ObservableObject
     }
 
     public bool Enabled { get => Rule.Enabled; set { Rule.Enabled = value; Changed(); } }
-    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); _owner.RefreshRuleNames(this); } }
+    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); if (Step is null) _owner.RefreshRuleNames(this); } }
 
     /// <summary>How close each color must be; applies to every check.</summary>
     public int Tolerance
@@ -399,5 +433,6 @@ public sealed class RuleViewModel : ObservableObject
         Raise(nameof(Summary));
         Parent?.Changed();
         _owner.Edited();
+        if (Step is not null) _owner.RelayoutSteps(); // its row shows its checks and how it checks
     }
 }

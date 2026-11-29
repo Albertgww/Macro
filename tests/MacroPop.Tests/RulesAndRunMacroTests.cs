@@ -536,4 +536,203 @@ public class RulesAndRunMacroTests
         copy.Rules[0].X = 99;
         Assert.Equal(0, r.X);
     }
+
+    // ------------------------------------------------------------------ IF blocks in the steps
+
+    private static IfStep If(int rgb, bool keep = false, int waitMs = 0) => new()
+    {
+        KeepChecking = keep, WaitMs = waitMs,
+        Rule = new MacroRule { Color = $"#{rgb:X6}", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false },
+    };
+
+    private static string[] Downs(Sink s) => s.Snapshot().Where(l => l.StartsWith("down ")).Select(l => l[5..]).ToArray();
+
+    [Fact]
+    public async Task IfBlock_CheckHere_DoesTheBlockOnlyWhenItHolds()
+    {
+        var m = new Macro { Name = "m", Steps = { If(0x00FF00), new KeyStep { Key = "F" }, new EndIfStep(), new KeyStep { Key = "G" } } };
+        var (engine, sink, _) = Setup(m);
+
+        sink.Pixel = 0xFF0000;
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "G" }, Downs(sink));
+
+        sink.Log.Clear();
+        sink.Pixel = 0x00FF00;
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "F", "G" }, Downs(sink));
+    }
+
+    [Fact]
+    public async Task IfBlock_CheckHere_DoesItsScriptThenTheBoxThenItsThenIfs()
+    {
+        // IF green: script S, box {B}, THEN IF green: T, THEN IF green: U. Then G after the box.
+        var f = If(0x00FF00);
+        f.Rule.Script = "key S";
+        f.Rule.Then = new()
+        {
+            new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, Script = "key T" },
+            new MacroRule { Color = "#0000FF", Tolerance = 0, CheckMs = 10, GiveUpMs = 50, Script = "key X" },
+            new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, Script = "key U" },
+        };
+        var m = new Macro { Name = "m", Steps = { f, new KeyStep { Key = "B" }, new EndIfStep(), new KeyStep { Key = "G" } } };
+        var (engine, sink, _) = Setup(m);
+
+        sink.Pixel = 0x00FF00;
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "S", "B", "T", "U", "G" }, Downs(sink));
+
+        sink.Log.Clear();
+        sink.Pixel = 0xFF0000;
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "G" }, Downs(sink));
+    }
+
+    [Fact]
+    public async Task IfBlock_KeepChecking_DoesItsScriptAndThenIfs()
+    {
+        var keep = If(0x00FF00, keep: true);
+        keep.Rule.Script = "key S";
+        keep.Rule.Then = new() { new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, Script = "key T" } };
+        var m = new Macro
+        {
+            Name = "m", Playback = { LoopUntilStopped = true },
+            Steps = { keep, new KeyStep { Key = "K" }, new EndIfStep(), new WaitStep { Ms = 20 } },
+        };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => Downs(sink).Contains("T"));
+        var d = Downs(sink);
+        Assert.True(Array.IndexOf(d, "S") < Array.IndexOf(d, "K") && Array.IndexOf(d, "K") < Array.IndexOf(d, "T"), string.Join(",", sink.Snapshot()));
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public void IfBlock_ScriptAndThenIfsSaveAndLoad()
+    {
+        var f = If(0x00FF00);
+        f.Rule.Script = "key S";
+        f.Rule.Then = new() { new MacroRule { Color = "#0000FF", Script = "key T", Then = new() { new MacroRule { Script = "key U" } } } };
+        var m = new Macro { Name = "m", Steps = { f, new EndIfStep() } };
+        var back = System.Text.Json.JsonSerializer.Deserialize<Macro>(System.Text.Json.JsonSerializer.Serialize(m, Json.Options), Json.Options)!;
+        var g = Assert.IsType<IfStep>(back.Steps[0]);
+        Assert.Equal("key S", g.Rule.Script);
+        Assert.Equal("key T", g.Rule.Then![0].Script);
+        var copy = (IfStep)f.Clone();
+        copy.Rule.Then![0].Script = "changed";
+        Assert.Equal("key T", f.Rule.Then[0].Script);
+    }
+
+    [Fact]
+    public async Task IfBlock_CheckHere_WaitsUpToItsTime()
+    {
+        var m = new Macro { Name = "m", Steps = { If(0x00FF00, waitMs: 2000), new KeyStep { Key = "F" }, new EndIfStep() } };
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0xFF0000;
+        var task = engine.Start(m)!;
+        await Task.Delay(80);
+        Assert.Empty(Downs(sink));
+        sink.Pixel = 0x00FF00;
+        await task;
+        Assert.Equal(new[] { "F" }, Downs(sink));
+    }
+
+    [Fact]
+    public async Task IfBlock_NestsAndAMissingEndRunsToTheEnd()
+    {
+        // IF green { A, IF red { B } , C } D, IF green { E   (no END IF)
+        var m = new Macro
+        {
+            Name = "m",
+            Steps =
+            {
+                If(0x00FF00), new KeyStep { Key = "A" }, If(0xFF0000), new KeyStep { Key = "B" }, new EndIfStep(),
+                new KeyStep { Key = "C" }, new EndIfStep(), new KeyStep { Key = "D" }, If(0x00FF00), new KeyStep { Key = "E" },
+            },
+        };
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0x00FF00;
+        await engine.Start(m)!;
+        Assert.Equal(new[] { "A", "C", "D", "E" }, Downs(sink));
+    }
+
+    [Fact]
+    public async Task IfBlock_KeepChecking_WatchesTheWholeRunAtTopLevel()
+    {
+        var keep = If(0x00FF00, keep: true);
+        var m = new Macro
+        {
+            Name = "m", Playback = { LoopUntilStopped = true },
+            Steps = { keep, new KeyStep { Key = "K" }, new EndIfStep(), new WaitStep { Ms = 20 } },
+        };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+        await Task.Delay(100);
+        Assert.Empty(Downs(sink)); // not done in line
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => Downs(sink).Contains("K"));
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public async Task IfBlock_KeepChecking_InsideABlock_WatchesOnlyWhileTheMacroIsInThatBlock()
+    {
+        // IF green (check here) { IF blue (keep checking) { B }, wait 400 }, X, wait 400
+        var m = new Macro
+        {
+            Name = "m",
+            Steps =
+            {
+                If(0x00FF00), If(0x0000FF, keep: true), new KeyStep { Key = "B" }, new EndIfStep(), new WaitStep { Ms = 400 }, new EndIfStep(),
+                new KeyStep { Key = "X" }, new WaitStep { Ms = 400 },
+            },
+        };
+        var (engine, sink, _) = Setup(m);
+
+        // Blue only after the block is done: never acts.
+        sink.Pixel = 0x00FF00;
+        var task = engine.Start(m)!;
+        await WaitFor(() => Downs(sink).Contains("X"));
+        sink.Pixel = 0x0000FF;
+        await task;
+        Assert.DoesNotContain("B", Downs(sink));
+
+        // Blue while inside the block: acts.
+        sink.Log.Clear();
+        sink.Pixel = 0x00FF00;
+        task = engine.Start(m)!;
+        await Task.Delay(100);
+        sink.Pixel = 0x0000FF;
+        await task;
+        Assert.Contains("B", Downs(sink));
+    }
+
+    [Fact]
+    public void IfBlock_SavesAndLoads()
+    {
+        var m = new Macro { Name = "m", Steps = { If(0x00FF00, keep: true, waitMs: 5), new KeyStep { Key = "F" }, new EndIfStep() } };
+        var json = System.Text.Json.JsonSerializer.Serialize(m, Json.Options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<Macro>(json, Json.Options)!;
+        var f = Assert.IsType<IfStep>(back.Steps[0]);
+        Assert.True(f.KeepChecking);
+        Assert.Equal(5, f.WaitMs);
+        Assert.Equal("#00FF00", f.Rule.Color);
+        Assert.IsType<EndIfStep>(back.Steps[2]);
+    }
+
+    [Fact]
+    public void StepBlocks_LayoutIndentsAndHidesFoldedBlocks()
+    {
+        var outer = If(0); var inner = If(0);
+        inner.Rule.Collapsed = true;
+        var steps = new List<MacroStep> { outer, inner, new KeyStep(), new EndIfStep(), new KeyStep(), new EndIfStep(), new KeyStep() };
+        StepBlocks.Layout(steps);
+        Assert.Equal(new[] { 0, 1, 2, 1, 1, 0, 0 }, steps.Select(s => s.Depth));
+        Assert.Equal(new[] { false, false, true, true, false, false, false }, steps.Select(s => s.Hidden));
+        Assert.Equal(4, StepBlocks.BlockEnd(steps, 1));
+        Assert.Equal(6, StepBlocks.BlockEnd(steps, 0));
+    }
 }

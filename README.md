@@ -112,6 +112,12 @@ input like every macro tool. The source code is all in this repository.
 - **Repeat** under each DO THIS: just once, until a picture shows (drag a box), or until another IF's checks hold.
 - **+ THEN IF** adds steps in a row: after DO THIS, wait for the next IF's checks, then do its steps, and so on.
   "Give up waiting after" skips a THEN IF that never shows; the ones after it still run.
+- **IF blocks in the step list:** add **IF (check here)** or **IF (keep checking)** as a step. It makes a box that
+  folds (▾) and ends at its END IF; boxes can go inside boxes, as deep as you like. Each box has the same checks,
+  DO THIS script, Repeat and **+ THEN IF** as a variable on the IF → DO tab. When its checks hold it does DO THIS,
+  then the steps inside the box, then each THEN IF in turn. "Check here" looks once when the macro gets to it (or
+  waits up to a set time); "keep checking" watches in the background while the macro is inside the box around it
+  (the whole run at the top level).
 - **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
 
 ### The pop-up

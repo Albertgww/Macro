@@ -34,9 +34,24 @@ public enum CoordinateMode
 [JsonDerivedType(typeof(WaitForKeyStep), "waitKey")]
 [JsonDerivedType(typeof(WaitForPixelStep), "waitPixel")]
 [JsonDerivedType(typeof(RunMacroStep), "run")]
+[JsonDerivedType(typeof(IfStep), "if")]
+[JsonDerivedType(typeof(EndIfStep), "endIf")]
 public abstract class MacroStep
 {
     [JsonIgnore] public abstract string Kind { get; }
+
+    /// <summary>Editor only: how many IF blocks this step is inside (see <see cref="StepBlocks.Layout"/>).</summary>
+    [JsonIgnore] public int Depth { get; set; }
+    /// <summary>Editor only: the step is inside a folded IF block.</summary>
+    [JsonIgnore] public bool Hidden { get; set; }
+    /// <summary>Editor only: an IF or END IF row.</summary>
+    [JsonIgnore] public virtual bool IsBlock => false;
+    /// <summary>Editor only: the fold arrow of an IF row ("" for other rows).</summary>
+    [JsonIgnore] public virtual string FoldGlyph => "";
+    /// <summary>Editor only: one entry per IF box around this row, for the box edges drawn beside it.</summary>
+    [JsonIgnore] public int[] Bars => new int[Depth];
+    /// <summary>Editor only: which part of an IF box this row is: 0 none, 1 open top (IF), 2 bottom (END IF), 3 folded IF.</summary>
+    [JsonIgnore] public virtual int BoxPart => 0;
 
     /// <summary>One-line, human-readable summary used by the editor timeline.</summary>
     [JsonIgnore] public string Summary => Describe();
@@ -53,7 +68,10 @@ public abstract class MacroStep
     public virtual MacroStep Clone() => (MacroStep)MemberwiseClone();
 
     public static IReadOnlyList<string> AllKinds { get; } =
-        new[] { "Key", "Text", "Mouse Click", "Mouse Move", "Scroll", "Wait", "Wait for key", "Wait for pixel", "Run macro" };
+        new[] { "Key", "Text", "Mouse Click", "Mouse Move", "Scroll", "Wait", "Wait for key", "Wait for pixel", "Run macro", IfOnceKind, IfWatchKind };
+
+    /// <summary>Add-step choices that insert an IF block (an <see cref="IfStep"/> and its <see cref="EndIfStep"/>).</summary>
+    public const string IfOnceKind = "IF (check here)", IfWatchKind = "IF (keep checking)";
 
     public static MacroStep Create(string kind) => kind switch
     {
@@ -66,6 +84,8 @@ public abstract class MacroStep
         "Wait for key" => new WaitForKeyStep(),
         "Wait for pixel" => new WaitForPixelStep(),
         "Run macro" => new RunMacroStep(),
+        IfOnceKind => new IfStep(),
+        IfWatchKind => new IfStep { KeepChecking = true },
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown step kind"),
     };
 }
@@ -295,5 +315,116 @@ public sealed class WaitForPixelStep : MacroStep
             if (Math.Abs(ca - cb) > tolerance) return false;
         }
         return true;
+    }
+}
+
+/// <summary>
+/// The start of an IF block. The block is every step up to the matching <see cref="EndIfStep"/> (or the end of the
+/// list when there is none), and blocks can sit inside blocks. "Check here" (the default): when the macro gets
+/// here it looks at the screen once (or waits up to <see cref="WaitMs"/>), does the block if the checks hold and
+/// skips it if not. <see cref="KeepChecking"/>: the macro skips the block and instead watches the screen in the
+/// background for as long as it is inside the block around this IF (the whole run when it is not inside one);
+/// when the checks hold it does the block, like a variable.
+/// </summary>
+public sealed class IfStep : MacroStep
+{
+    /// <summary>
+    /// The checks (and, with <see cref="KeepChecking"/>, how it watches: repeat, hold, cooldown, pause, after).
+    /// Its Name is the block's name. Its Script is not used: the block's steps are what it does.
+    /// </summary>
+    public MacroRule Rule { get; set; } = new() { ReturnCursor = false };
+    /// <summary>False: check once when the macro gets here. True: keep checking in the background.</summary>
+    public bool KeepChecking { get; set; }
+    /// <summary>Check here only: wait up to this long for the checks to hold (0 = look once and move on).</summary>
+    public int WaitMs { get; set; }
+
+    public override string Kind => KeepChecking ? IfWatchKind : IfOnceKind;
+
+    public override string Describe()
+    {
+        var r = Rule;
+        var what = r.Name.Length > 0 ? r.Name
+            : r.Area is { } a ? $"area {r.X},{r.Y} {a.W}×{a.H}{(r.Not ? " not" : "")} same"
+            : $"{r.X},{r.Y} {(r.Not ? "not " : "")}{r.Color}";
+        int more = r.MoreChecks?.Count ?? 0;
+        if (more > 0 && r.Name.Length == 0) what += $" +{more}";
+        var how = KeepChecking ? "keep checking" : WaitMs > 0 ? $"wait {WaitMs} ms" : "check here";
+        return $"IF       {what} ({how}){(r.Enabled ? "" : " OFF")}";
+    }
+
+    public override bool IsBlock => true;
+    public override string FoldGlyph => Rule.Collapsed ? "▸" : "▾";
+    public override int BoxPart => Rule.Collapsed ? 3 : 1;
+
+    public override MacroStep Clone()
+    {
+        var copy = (IfStep)MemberwiseClone();
+        copy.Rule = Rule.Clone();
+        copy.Rule.Id = MacroRule.NewId();
+        return copy;
+    }
+}
+
+/// <summary>The end of the IF block that is open before it. One without an IF does nothing.</summary>
+public sealed class EndIfStep : MacroStep
+{
+    public override string Kind => "End if";
+    public override bool IsBlock => true;
+    public override int BoxPart => 2;
+    public override string Describe() => "END IF";
+}
+
+/// <summary>Finds the IF blocks in a flat step list.</summary>
+public static class StepBlocks
+{
+    /// <summary>
+    /// For each <see cref="IfStep"/> at i: the index of its <see cref="EndIfStep"/>, or the list's length when it has
+    /// none. -1 for every other step.
+    /// </summary>
+    public static int[] Ends(IReadOnlyList<MacroStep> steps)
+    {
+        var ends = new int[steps.Count];
+        Array.Fill(ends, -1);
+        var open = new Stack<int>();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is IfStep) open.Push(i);
+            else if (steps[i] is EndIfStep && open.Count > 0) ends[open.Pop()] = i;
+        }
+        while (open.Count > 0) ends[open.Pop()] = steps.Count;
+        return ends;
+    }
+
+    /// <summary>For the editor: set each step's <see cref="MacroStep.Depth"/> and <see cref="MacroStep.Hidden"/>.</summary>
+    public static void Layout(IReadOnlyList<MacroStep> steps)
+    {
+        var open = new Stack<bool>(); // folded?
+        int folded = 0;
+        foreach (var s in steps)
+        {
+            if (s is EndIfStep && open.Count > 0)
+            {
+                bool f = open.Pop();
+                if (f) folded--;
+                s.Depth = open.Count;
+                s.Hidden = f || folded > 0;
+                continue;
+            }
+            s.Depth = open.Count;
+            s.Hidden = folded > 0;
+            if (s is IfStep i)
+            {
+                open.Push(i.Rule.Collapsed);
+                if (i.Rule.Collapsed) folded++;
+            }
+        }
+    }
+
+    /// <summary>The index just past the block that starts at <paramref name="i"/> (its END IF included).</summary>
+    public static int BlockEnd(IReadOnlyList<MacroStep> steps, int i)
+    {
+        if (i < 0 || i >= steps.Count || steps[i] is not IfStep) return i + 1;
+        int end = Ends(steps)[i];
+        return Math.Min(steps.Count, end + 1);
     }
 }

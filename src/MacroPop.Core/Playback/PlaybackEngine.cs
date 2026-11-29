@@ -98,12 +98,7 @@ public sealed class PlaybackEngine
                 var pctx = ctx with { Token = pass.Token };
                 try
                 {
-                    foreach (var step in macro.Steps)
-                    {
-                        pass.Token.ThrowIfCancellationRequested();
-                        run.Checkpoint(pass.Token);
-                        ExecuteStep(step, pctx);
-                    }
+                    RunSteps(macro.Steps, pctx, main: true, until: null);
                     // Macros started by "Run macro" steps belong to this run: it lasts until they are done.
                     WaitForChildren(run, pass.Token);
                 }
@@ -158,7 +153,7 @@ public sealed class PlaybackEngine
     private void StartRules(Run run, StepContext ctx)
     {
         var rules = run.Macro.Rules.Where(r => r.Enabled).ToList();
-        if (rules.Count == 0) return;
+        if (rules.Count == 0 && !run.Macro.Steps.OfType<IfStep>().Any(s => s.KeepChecking)) return;
         Task.Factory.StartNew(() =>
         {
             try { CheckRules(run, ctx, rules); }
@@ -167,69 +162,91 @@ public sealed class PlaybackEngine
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Something watched in the background: a variable (its script) or a "keep checking" IF block (its steps,
+    /// while the macro is inside the block around it).
+    /// </summary>
+    private sealed class Watch
+    {
+        public Watch(MacroRule rule, List<MacroStep>? body) { Rule = rule; Body = body; }
+        public MacroRule Rule { get; }
+        /// <summary>The IF block's steps; null for a variable (its script is parsed when it first acts).</summary>
+        public List<MacroStep>? Body { get; }
+    }
+
+    /// <summary>What the checker remembers about one rule between checks.</summary>
+    private sealed class WatchState
+    {
+        public Watch? Seen;
+        public bool Before, Fired, Pending;
+        public long Due, Since, LastFired;
+        public int Count;
+        public List<MacroStep>? Steps;
+    }
+
     private void CheckRules(Run run, StepContext ctx, List<MacroRule> rules)
     {
         var ct = run.Token;
-        var before = new bool[rules.Count];
-        var fired = new bool[rules.Count];
-        var due = new long[rules.Count];
-        var since = new long[rules.Count];      // when the spot started matching (0 = it does not match)
-        var lastFired = new long[rules.Count];
-        var count = new int[rules.Count];
-        var pending = new bool[rules.Count];    // it showed up during the cooldown
-        var scripts = new List<MacroStep>?[rules.Count];
+        var always = rules.Select(r => new Watch(r, null)).ToList();
+        var states = new Dictionary<MacroRule, WatchState>();
 
         while (!ct.IsCancellationRequested)
         {
             long now = Environment.TickCount64;
-            for (int i = 0; i < rules.Count; i++)
+            foreach (var w in always.Concat(run.ActiveWatches()))
             {
-                if (now < due[i]) continue;
-                var rule = rules[i];
-                due[i] = now + Math.Max(10, rule.CheckMs);
-                if (rule.MaxTimes > 0 && count[i] >= rule.MaxTimes) continue;
+                var rule = w.Rule;
+                if (!states.TryGetValue(rule, out var st)) states[rule] = st = new WatchState();
+                if (!ReferenceEquals(st.Seen, w))
+                {
+                    // First look, or its IF block was entered again: start fresh (its counts for this run stay).
+                    st.Seen = w; st.Before = false; st.Since = 0; st.Pending = false; st.Steps = w.Body;
+                }
+                if (now < st.Due) continue;
+                st.Due = now + Math.Max(10, rule.CheckMs);
+                if (rule.MaxTimes > 0 && st.Count >= rule.MaxTimes) continue;
                 if (rule.StartDelayMs > 0 && now - run.PassStartedTick < rule.StartDelayMs)
                 {
-                    before[i] = false; since[i] = 0; pending[i] = false;
+                    st.Before = false; st.Since = 0; st.Pending = false;
                     continue;
                 }
 
                 bool raw = Holds(rule, ctx);
-                if (!raw) since[i] = 0;
-                else if (since[i] == 0) since[i] = now;
+                if (!raw) st.Since = 0;
+                else if (st.Since == 0) st.Since = now;
                 // HoldMs: it only counts as a match once the spot has matched that long without a break.
-                bool match = raw && now - since[i] >= Math.Max(0, rule.HoldMs);
+                bool match = raw && now - st.Since >= Math.Max(0, rule.HoldMs);
                 bool edge = rule.Repeat switch
                 {
                     RuleRepeat.WhileTrue => match,
-                    RuleRepeat.OncePerRun => match && !fired[i],
-                    _ => match && !before[i],
+                    RuleRepeat.OncePerRun => match && !st.Fired,
+                    _ => match && !st.Before,
                 };
-                before[i] = match;
-                if (fired[i] && rule.CooldownMs > 0 && now - lastFired[i] < rule.CooldownMs)
+                st.Before = match;
+                if (st.Fired && rule.CooldownMs > 0 && now - st.LastFired < rule.CooldownMs)
                 {
-                    if (edge) pending[i] = true; // act when the cooldown ends, if it still matches
+                    if (edge) st.Pending = true; // act when the cooldown ends, if it still matches
                     continue;
                 }
-                bool go = edge || (pending[i] && match);
-                pending[i] = false;
+                bool go = edge || (st.Pending && match);
+                st.Pending = false;
                 if (!go) continue;
 
-                if (scripts[i] is null)
+                if (st.Steps is null)
                 {
                     var parsed = StepScript.Parse(rule.Script, FindMacroIdByName);
                     if (!parsed.Ok)
                         throw new InvalidOperationException($"variable {RuleLabel(rule)}: {parsed.Errors[0]}");
-                    scripts[i] = parsed.Steps;
+                    st.Steps = parsed.Steps;
                 }
-                fired[i] = true;
-                count[i]++;
-                RunRule(run, ctx, rule, scripts[i]!);
+                st.Fired = true;
+                st.Count++;
+                RunRule(run, ctx, rule, st.Steps);
                 now = Environment.TickCount64;
-                lastFired[i] = now;
+                st.LastFired = now;
                 bool still = Holds(rule, ctx);
-                before[i] = still;
-                since[i] = still ? now - Math.Max(0, rule.HoldMs) : 0;
+                st.Before = still;
+                st.Since = still ? now - Math.Max(0, rule.HoldMs) : 0;
             }
             // Not run.Wait: the rules must keep checking while the macro itself is paused.
             if (ct.WaitHandle.WaitOne(10)) break;
@@ -271,16 +288,109 @@ public sealed class PlaybackEngine
         var ct = actx.Token;
         while (true)
         {
-            foreach (var step in steps)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (until is not null && until()) return;
-                ExecuteStep(step, actx);
-            }
+            if (!RunSteps(steps, actx, main: false, until)) return;
             if (until is null || until()) return;
             // A short breath between passes, so an empty or instant script does not spin the CPU.
             if (ct.WaitHandle.WaitOne(20)) ct.ThrowIfCancellationRequested();
         }
+    }
+
+    /// <summary>
+    /// Do a list of steps, IF blocks included. <paramref name="main"/>: the macro's own pass (it can be paused
+    /// between steps, and its "keep checking" IFs watch while it is inside their block); otherwise a variable's
+    /// steps, where a "keep checking" IF is checked once like a "check here" one. False when
+    /// <paramref name="until"/> became true (checked before every step).
+    /// </summary>
+    private bool RunSteps(IReadOnlyList<MacroStep> steps, StepContext c, bool main, Func<bool>? until) =>
+        RunRange(steps, StepBlocks.Ends(steps), 0, steps.Count, c, main, until);
+
+    private bool RunRange(IReadOnlyList<MacroStep> steps, int[] ends, int from, int to, StepContext c, bool main, Func<bool>? until)
+    {
+        // The "keep checking" IFs right in this range watch for as long as the macro is in it.
+        List<Watch>? watches = null;
+        if (main)
+            for (int i = from; i < to; i++)
+            {
+                if (steps[i] is not IfStep f) continue;
+                int end = Math.Min(ends[i], to);
+                if (f.KeepChecking && f.Rule.Enabled)
+                    (watches ??= new()).Add(new Watch(f.Rule, IfScript(f).Concat(steps.Skip(i + 1).Take(end - i - 1)).ToList()));
+                i = end;
+            }
+        if (watches is not null) c.Run.AddWatches(watches);
+        try
+        {
+            for (int i = from; i < to; i++)
+            {
+                c.Token.ThrowIfCancellationRequested();
+                if (main) c.Run.Checkpoint(c.Token);
+                if (until is not null && until()) return false;
+                switch (steps[i])
+                {
+                    case IfStep f:
+                    {
+                        int end = Math.Min(ends[i], to);
+                        bool watched = main && f.KeepChecking;
+                        if (!watched && f.Rule.Enabled && IfHolds(f, c))
+                        {
+                            // The box's own script (with its Repeat), then the steps inside the box, then its THEN IFs.
+                            var script = IfScript(f);
+                            if (script.Count > 0) DoSteps(script, UntilOf(f.Rule, c.Run.Macro.Rules, c), c);
+                            if (!RunRange(steps, ends, i + 1, end, c, main, until)) return false;
+                            RunStages(f.Rule, c.Run.Macro.Rules, c, c);
+                        }
+                        i = end; // past its END IF
+                        break;
+                    }
+                    case EndIfStep:
+                        break;
+                    default:
+                        ExecuteStep(steps[i], c);
+                        break;
+                }
+            }
+            return true;
+        }
+        finally
+        {
+            if (watches is not null) c.Run.RemoveWatches(watches);
+        }
+    }
+
+    /// <summary>A "check here" IF: do its checks hold now (or within its <see cref="IfStep.WaitMs"/>)?</summary>
+    private bool IfHolds(IfStep f, StepContext c)
+    {
+        if (Holds(f.Rule, c)) return true;
+        if (f.WaitMs <= 0) return false;
+        double start = c.Run.ActiveMs;
+        while (c.Run.ActiveMs - start < f.WaitMs)
+        {
+            c.Run.Wait(Math.Max(10, f.Rule.CheckMs), c.Token);
+            if (Holds(f.Rule, c)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>"THEN IF" stages: wait for each one's checks, then do its steps. Giving up skips that stage only.</summary>
+    private void RunStages(MacroRule rule, IEnumerable<MacroRule> rules, StepContext ctx, StepContext actx)
+    {
+        foreach (var stage in rule.Then ?? new List<MacroRule>())
+        {
+            if (!WaitForStage(stage, ctx, actx.Token)) continue;
+            var parsed = StepScript.Parse(stage.Script, FindMacroIdByName);
+            if (!parsed.Ok)
+                throw new InvalidOperationException($"variable {RuleLabel(rule)}, THEN IF: {parsed.Errors[0]}");
+            DoSteps(parsed.Steps, UntilOf(stage, rules, ctx), actx);
+        }
+    }
+
+    /// <summary>An IF box's own DO THIS script (empty when it has none).</summary>
+    private List<MacroStep> IfScript(IfStep f)
+    {
+        if (string.IsNullOrWhiteSpace(f.Rule.Script)) return new List<MacroStep>();
+        var parsed = StepScript.Parse(f.Rule.Script, FindMacroIdByName);
+        if (!parsed.Ok) throw new InvalidOperationException($"IF {RuleLabel(f.Rule)}: {parsed.Errors[0]}");
+        return parsed.Steps;
     }
 
     /// <summary>Wait until a "THEN IF" stage's checks hold. False when it gave up (<see cref="MacroRule.GiveUpMs"/>).</summary>
@@ -323,16 +433,7 @@ public sealed class PlaybackEngine
             {
                 var actx = ctx with { Run = actor, Token = actor.Token };
                 DoSteps(steps, UntilOf(rule, owner.Macro.Rules, ctx), actx);
-
-                // "THEN IF" stages: wait for each one's checks, then do its steps. Giving up skips that stage only.
-                foreach (var stage in rule.Then ?? new List<MacroRule>())
-                {
-                    if (!WaitForStage(stage, ctx, actor.Token)) continue;
-                    var parsed = StepScript.Parse(stage.Script, FindMacroIdByName);
-                    if (!parsed.Ok)
-                        throw new InvalidOperationException($"variable {RuleLabel(rule)}, THEN IF: {parsed.Errors[0]}");
-                    DoSteps(parsed.Steps, UntilOf(stage, owner.Macro.Rules, ctx), actx);
-                }
+                RunStages(rule, owner.Macro.Rules, ctx, actx);
                 actor.Token.ThrowIfCancellationRequested();
                 done = true;
             }
@@ -545,6 +646,12 @@ public sealed class PlaybackEngine
         public IReadOnlyCollection<string> ChildIds => _children.Keys.ToArray();
 
         public void AddChild(string id) => _children.TryAdd(id, 0);
+
+        private readonly List<Watch> _watches = new();
+        /// <summary>The "keep checking" IF blocks the macro is inside of right now.</summary>
+        public Watch[] ActiveWatches() { lock (_watches) return _watches.ToArray(); }
+        public void AddWatches(List<Watch> w) { lock (_watches) _watches.AddRange(w); }
+        public void RemoveWatches(List<Watch> w) { lock (_watches) foreach (var x in w) _watches.Remove(x); }
         public void ClearChildren() => _children.Clear();
 
         private CancellationTokenSource? _pass;

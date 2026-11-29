@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -38,6 +38,7 @@ public sealed class MainViewModel : ObservableObject
         MacrosView = CollectionViewSource.GetDefaultView(Macros);
         MacrosView.SortDescriptions.Add(new SortDescription(nameof(Macro.Order), ListSortDirection.Ascending));
         MacrosView.Filter = FilterMacro;
+        Current = this;
         Steps.CollectionChanged += OnStepsChanged;
         RefreshGroups();
 
@@ -388,6 +389,7 @@ public sealed class MainViewModel : ObservableObject
             Steps.Clear();
             if (value is not null) foreach (var s in value.Steps) Steps.Add(s);
             _syncingSteps = false;
+            StepBlocks.Layout(Steps);
             SelectedStep = Steps.FirstOrDefault();
             Raise(nameof(HasSelectedMacro));
             Raise(nameof(NoSelectedMacro));
@@ -529,7 +531,57 @@ public sealed class MainViewModel : ObservableObject
     public MacroStep? SelectedStep
     {
         get => _selectedStep;
-        set => Set(ref _selectedStep, value);
+        set
+        {
+            if (!Set(ref _selectedStep, value)) return;
+            SelectedIfVm = value is IfStep f ? IfVm(f) : null;
+            Raise(nameof(SelectedIfVm));
+        }
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IfStep, RuleViewModel> _ifVms = new();
+
+    /// <summary>The editor model of an IF block's box in the step list (one per IF, kept while the IF exists).</summary>
+    public RuleViewModel IfVm(IfStep f) => _ifVms.GetValue(f, s => new RuleViewModel(this, s.Rule, null, s));
+
+    /// <summary>The view model the app runs on (for converters in the step rows).</summary>
+    public static MainViewModel? Current { get; private set; }
+
+    /// <summary>The selected step when it is an IF block: its checks and how it checks.</summary>
+    public RuleViewModel? SelectedIfVm { get; private set; }
+
+    private bool _layoutQueued;
+
+    /// <summary>Work out the IF blocks again (indents, folded rows) and redraw the step rows, once things settle.</summary>
+    public void RelayoutSteps()
+    {
+        if (_layoutQueued) return;
+        _layoutQueued = true;
+        Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            _layoutQueued = false;
+            StepBlocks.Layout(Steps);
+            if (SelectedStep is { Hidden: true } hidden) SelectedStep = OpenBlockOf(hidden);
+            StepsDisplayChanged?.Invoke();
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>The outermost folded IF that hides <paramref name="step"/> (or the step itself).</summary>
+    private MacroStep OpenBlockOf(MacroStep step)
+    {
+        var ends = StepBlocks.Ends(Steps);
+        int i = Steps.IndexOf(step);
+        for (int j = 0; j < i; j++)
+            if (Steps[j] is IfStep { Rule.Collapsed: true } f && ends[j] >= i) return f;
+        return step;
+    }
+
+    /// <summary>Fold or unfold an IF block in the step list.</summary>
+    public void ToggleFold(IfStep f)
+    {
+        f.Rule.Collapsed = !f.Rule.Collapsed;
+        Edited();
+        RelayoutSteps();
     }
 
     public string NewStepKind
@@ -562,6 +614,7 @@ public sealed class MainViewModel : ObservableObject
         if (_syncingSteps || SelectedMacro is null) return;
         SelectedMacro.Steps = Steps.ToList();
         Edited();
+        RelayoutSteps();
     }
 
     private void NewMacro()
@@ -679,9 +732,34 @@ public sealed class MainViewModel : ObservableObject
             if (step is MouseMoveStep mv) { mv.X = p.X; mv.Y = p.Y; }
             if (step is WaitForPixelStep wp) { wp.X = p.X; wp.Y = p.Y; }
         }
-        int at = SelectedStep is null ? Steps.Count : Steps.IndexOf(SelectedStep) + 1;
+        int at = InsertIndex();
+        if (step is IfStep f)
+        {
+            // A new IF block watches the spot under the cursor (with its color now); the steps go between IF and END IF.
+            var cur = System.Windows.Forms.Cursor.Position;
+            var p = ScreenScaleOf(SelectedMacro).Invert(cur.X, cur.Y);
+            f.Rule.X = p.X; f.Rule.Y = p.Y;
+            f.Rule.Color = $"#{new Input.InputSender().GetPixel(cur.X, cur.Y):X6}";
+            Steps.Insert(at, step);
+            Steps.Insert(at + 1, new EndIfStep());
+            SelectedStep = step;
+            Controller.Flash("New IF · pick its spot with ◎ or an area with ▭ · steps added now go inside it");
+            return;
+        }
         Steps.Insert(at, step);
         SelectedStep = step;
+    }
+
+    /// <summary>
+    /// Where new steps go: after the selected step, so inside an open IF block when its IF is selected; after a
+    /// folded block when its IF is selected; at the end when nothing is selected.
+    /// </summary>
+    private int InsertIndex()
+    {
+        if (SelectedStep is not { } s) return Steps.Count;
+        int i = Steps.IndexOf(s);
+        if (i < 0) return Steps.Count;
+        return s is IfStep { Rule.Collapsed: true } ? StepBlocks.BlockEnd(Steps, i) : i + 1;
     }
 
     /// <summary>
@@ -708,7 +786,7 @@ public sealed class MainViewModel : ObservableObject
                 added.Add(new KeyStep { Key = KeyNames.GetName(hk.Vk) });
             for (int i = mods.Count - 1; i >= 0; i--) added.Add(new KeyStep { Key = mods[i], Action = KeyAction.Up });
 
-            int at = SelectedStep is null ? Steps.Count : Steps.IndexOf(SelectedStep) + 1;
+            int at = InsertIndex();
             foreach (var s in added) Steps.Insert(at++, s);
             SelectedStep = added[^1];
             Controller.Flash($"Added {value}");
@@ -727,7 +805,7 @@ public sealed class MainViewModel : ObservableObject
         if (SelectedMacro is null || steps.Count == 0) return 0;
         // Recorded in this screen's pixels; the macro may have been made on another size.
         ScreenScaleOf(SelectedMacro).InvertSteps(steps);
-        int at = SelectedStep is null ? Steps.Count : Steps.IndexOf(SelectedStep) + 1;
+        int at = InsertIndex();
         foreach (var s in steps) Steps.Insert(at++, s);
         SelectedStep = steps[^1];
         return steps.Count;
@@ -737,6 +815,18 @@ public sealed class MainViewModel : ObservableObject
     {
         if (SelectedStep is not { } s) return;
         int i = Steps.IndexOf(s);
+        // Deleting an IF or its END IF removes both; the steps inside stay.
+        var ends = StepBlocks.Ends(Steps);
+        if (s is IfStep)
+        {
+            if (ends[i] < Steps.Count && Steps[ends[i]] is EndIfStep) Steps.RemoveAt(ends[i]);
+        }
+        else if (s is EndIfStep && Array.IndexOf(ends, i) is var open and >= 0)
+        {
+            Steps.RemoveAt(i);
+            i = open;
+            s = Steps[open];
+        }
         Steps.Remove(s);
         SelectedStep = Steps.Count == 0 ? null : Steps[Math.Min(i, Steps.Count - 1)];
     }
@@ -744,17 +834,23 @@ public sealed class MainViewModel : ObservableObject
     private void DuplicateStep()
     {
         if (SelectedStep is not { } s) return;
-        var copy = s.Clone();
-        Steps.Insert(Steps.IndexOf(s) + 1, copy);
-        SelectedStep = copy;
+        int i = Steps.IndexOf(s);
+        // An IF copies its whole block.
+        int end = s is IfStep ? StepBlocks.BlockEnd(Steps, i) : i + 1;
+        var copies = Steps.Skip(i).Take(end - i).Select(x => x.Clone()).ToList();
+        int at = end;
+        foreach (var c in copies) Steps.Insert(at++, c);
+        SelectedStep = copies[0];
     }
 
     private void MoveStep(int delta)
     {
         if (SelectedStep is not { } s) return;
-        int i = Steps.IndexOf(s), j = i + delta;
-        if (j < 0 || j >= Steps.Count) return;
-        Steps.Move(i, j);
+        int i = Steps.IndexOf(s);
+        // An IF moves with its whole block: the step before it goes after it, or the one after it goes before it.
+        int end = s is IfStep ? StepBlocks.BlockEnd(Steps, i) : i + 1;
+        if (delta < 0) { if (i == 0) return; Steps.Move(i - 1, end - 1); }
+        else { if (end >= Steps.Count) return; Steps.Move(end, i); }
         SelectedStep = s;
     }
 
@@ -1170,6 +1266,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Called after edits settle: refresh list texts that are not change-notified.</summary>
     public void RefreshDisplays()
     {
+        StepBlocks.Layout(Steps);
         foreach (var r in Config.Macros.SelectMany(m => m.Steps).OfType<RunMacroStep>())
             r.MacroName = Config.FindMacro(r.MacroId)?.Name ?? "";
         RefreshLibrary();

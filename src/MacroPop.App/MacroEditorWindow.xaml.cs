@@ -157,12 +157,17 @@ public partial class MacroEditorWindow : Window
     private void StepList_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (e.NewFocus is TextBox { DataContext: MacroStep step }) _vm.SelectedStep = step;
+        // Typing in an IF box (its name, a spot, a time) selects that IF.
+        else if (e.NewFocus is FrameworkElement { DataContext: ViewModels.RuleViewModel { Step: { } f } }) _vm.SelectedStep = f;
+        else if (e.NewFocus is FrameworkElement { DataContext: ViewModels.CheckViewModel { Owner.Step: { } g } }) _vm.SelectedStep = g;
+        else if (e.NewFocus is FrameworkElement { DataContext: ViewModels.RuleViewModel { Parent.Step: { } h } }) _vm.SelectedStep = h;
+        else if (e.NewFocus is FrameworkElement { DataContext: ViewModels.CheckViewModel { Owner.Parent.Step: { } k } }) _vm.SelectedStep = k;
     }
 
     /// <summary>Clicking a row scrolls the step editor into view so its fields are easy to find.</summary>
     private void StepList_Clicked(object sender, MouseButtonEventArgs e)
     {
-        if (StepList.SelectedItem is not null && e.OriginalSource is not TextBox)
+        if (StepList.SelectedItem is not null and not IfStep && e.OriginalSource is not TextBox)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => StepEditor.BringIntoView());
     }
 
@@ -275,7 +280,7 @@ public partial class MacroEditorWindow : Window
     /// <summary>Live "Right now" lines on each open IF, so you can see if it would start.</summary>
     private void ShowWatchedColor()
     {
-        if (!TabIf.IsVisible) return;
+        if (!TabIf.IsVisible && !TabSteps.IsVisible) return;
         var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
         int Read(int x, int y) { var s = scale.Apply(x, y); return _pixels.GetPixel(s.X, s.Y); }
         (int[]?, int, int) Grab(int x, int y, int w, int h)
@@ -285,7 +290,18 @@ public partial class MacroEditorWindow : Window
             int sw = Math.Max(1, s.X), sh = Math.Max(1, s.Y);
             return (_pixels.Capture(p.X, p.Y, sw, sh), sw, sh);
         }
-        foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read, Grab);
+        if (TabIf.IsVisible) foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read, Grab);
+        // Every open IF box in the step list shows live whether its checks hold.
+        if (TabSteps.IsVisible)
+            foreach (var f in _vm.Steps.OfType<IfStep>())
+                if (!f.Hidden && !f.Rule.Collapsed) _vm.IfVm(f).ShowNow(Read, Grab);
+    }
+
+    /// <summary>The ▾ / ▸ arrow on an IF row folds or opens its block.</summary>
+    private void Fold_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: IfStep f }) _vm.ToggleFold(f);
+        e.Handled = true;
     }
 
     // ------------------------------------------------------------------ area checks

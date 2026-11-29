@@ -66,3 +66,11 @@ public sealed class ColorTextToBrushConverter : IValueConverter
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>An IF step to the model its box in the step list edits.</summary>
+public sealed class IfStepVmConverter : IValueConverter
+{
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is Core.Models.IfStep f ? ViewModels.MainViewModel.Current?.IfVm(f) : null;
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}

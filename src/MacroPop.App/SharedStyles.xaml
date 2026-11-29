@@ -6,6 +6,8 @@
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
     <c:PlusOneConverter x:Key="PlusOne" />
     <c:DepthIndentConverter x:Key="DepthIndent" />
+    <c:IfStepVmConverter x:Key="IfVm" />
+    <c:BoxMarginConverter x:Key="BoxMargin" />
     <c:ColorTextToBrushConverter x:Key="ColorBrush" />
     <c:TextToVisibilityConverter x:Key="TextToVis" />
     <c:UpperConverter x:Key="Upper" />
