@@ -124,6 +124,14 @@ public sealed class CheckViewModel : ObservableObject
     public bool NowMatch { get => _nowMatch; private set => Set(ref _nowMatch, value); }
     public string NowColor { get; private set; } = "#000000";
 
+    /// <summary>The swatch redraws only when its color really changes (the live check runs 4 times a second).</summary>
+    private void SetNowColor(string c)
+    {
+        if (c == NowColor) return;
+        NowColor = c;
+        Raise(nameof(NowColor));
+    }
+
     /// <summary>Read the spot now; returns whether the check holds.</summary>
     public bool ShowNow(Func<int, int, int> getPixel, Func<int, int, int, int, (int[]? Pixels, int W, int H)> capture)
     {
@@ -134,8 +142,7 @@ public sealed class CheckViewModel : ObservableObject
             var (px, w, h) = capture(c.X, c.Y, a.W, a.H);
             double same = px is null ? 0 : a.Compare(px, w, h, c.Tolerance);
             bool hold = px is not null && c.MatchesArea(px, w, h);
-            NowColor = hold ? "#3399FF" : "#000000";
-            Raise(nameof(NowColor));
+            SetNowColor(hold ? "#3399FF" : "#000000");
             Now = px is null ? "Can't read that area" : $"Now {same * 100:0}% the same · {(hold ? "YES" : "no")}";
             NowMatch = hold;
             return hold;
@@ -143,8 +150,7 @@ public sealed class CheckViewModel : ObservableObject
         int rgb = getPixel(c.X, c.Y);
         bool valid = WaitForPixelStep.TryParseColor(c.Color, out _);
         bool match = valid && c.Matches(rgb);
-        NowColor = $"#{rgb:X6}";
-        Raise(nameof(NowColor));
+        SetNowColor($"#{rgb:X6}");
         Now = "Now " + NowColor + " · " + (!valid ? "color must look like #RRGGBB" : match ? "YES" : "no");
         NowMatch = match;
         return match;

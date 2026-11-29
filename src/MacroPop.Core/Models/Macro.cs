@@ -39,8 +39,32 @@ public sealed class Macro
     public int? ScreenHeight { get; set; }
     public PlaybackOptions Playback { get; set; } = new();
     public List<MacroStep> Steps { get; set; } = new();
-    /// <summary>IF pixel THEN script rules, checked in the background while this macro runs.</summary>
+    /// <summary>
+    /// Old (1.9 and earlier) IF → DO variables. They move into the step list as "keep checking" IF boxes when the
+    /// config loads (see <see cref="MoveRulesIntoSteps"/>), so this is normally empty.
+    /// </summary>
     public List<MacroRule> Rules { get; set; } = new();
+
+    /// <summary>Every IF in this macro: old variables and the IF boxes in the step list.</summary>
+    public IEnumerable<MacroRule> AllRules() => Rules.Concat(Steps.OfType<IfStep>().Select(f => f.Rule));
+
+    /// <summary>
+    /// Turn the old variables into "keep checking" IF boxes at the top of the step list. A box there watches for
+    /// the whole run, like a variable did, and keeps its checks, script, Repeat, THEN IFs and options.
+    /// </summary>
+    public bool MoveRulesIntoSteps()
+    {
+        if (Rules is not { Count: > 0 }) return false;
+        var boxes = new List<MacroStep>();
+        foreach (var r in Rules)
+        {
+            boxes.Add(new IfStep { KeepChecking = true, Rule = r });
+            boxes.Add(new EndIfStep());
+        }
+        Steps.InsertRange(0, boxes);
+        Rules.Clear();
+        return true;
+    }
     /// <summary>Old (1.5 preview) color watcher; turned into a rule when the config loads.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ColorWatcher? Watcher { get; set; }

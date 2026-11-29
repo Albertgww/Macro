@@ -494,7 +494,7 @@ public class RulesAndRunMacroTests
         cfg.Macros.AddRange(new[] { main, w });
 
         var back = Json.DeserializeConfig(Json.SerializeConfig(cfg));
-        var rule = Assert.Single(back.Macros.Single(m => m.Name == "Farm").Rules);
+        var rule = Assert.Single(back.Macros.Single(m => m.Name == "Farm").AllRules());
         Assert.Equal((140, 892, "#A45221", 16, 100), (rule.X, rule.Y, rule.Color, rule.Tolerance, rule.CheckMs));
         Assert.Equal("click 1480,45\nwait 1500", rule.Script.Replace("\r", ""));
         Assert.True(rule.PauseMacro);
@@ -515,11 +515,11 @@ public class RulesAndRunMacroTests
         };
         cfg.Macros.Add(w);
         var back = Json.DeserializeConfig(Json.SerializeConfig(cfg)).Macros.Single(m => m.Name == "W");
-        var rule = Assert.Single(back.Rules);
+        var rule = Assert.Single(back.AllRules());
         Assert.Equal("key F", rule.Script);
         Assert.False(rule.PauseMacro);
         Assert.True(back.Playback.LoopUntilStopped);
-        Assert.IsType<WaitStep>(Assert.Single(back.Steps));
+        Assert.IsType<WaitStep>(back.Steps.Last()); // after the IF box the rule became
     }
 
     [Fact]
@@ -529,11 +529,11 @@ public class RulesAndRunMacroTests
         var m = new Macro { Name = "M", Rules = { new MacroRule { Name = "r", Not = true, Repeat = RuleRepeat.OncePerRun, Script = "key F", PauseMacro = false } } };
         cfg.Macros.Add(m);
         var back = Json.DeserializeConfig(Json.SerializeConfig(cfg)).Macros.Single(x => x.Name == "M");
-        var r = Assert.Single(back.Rules);
+        var r = Assert.Single(back.AllRules());
         Assert.Equal(("r", true, RuleRepeat.OncePerRun, "key F", false), (r.Name, r.Not, r.Repeat, r.Script, r.PauseMacro));
 
         var copy = back.Clone(newId: true);
-        copy.Rules[0].X = 99;
+        copy.AllRules().First().X = 99;
         Assert.Equal(0, r.X);
     }
 
@@ -623,6 +623,48 @@ public class RulesAndRunMacroTests
         var copy = (IfStep)f.Clone();
         copy.Rule.Then![0].Script = "changed";
         Assert.Equal("key T", f.Rule.Then[0].Script);
+    }
+
+    [Fact]
+    public void Load_MovesVariablesIntoTheStepsAsKeepCheckingIfBoxes()
+    {
+        var a = new MacroRule { Name = "a", Color = "#00FF00", Script = "key A", Then = new() { new MacroRule { Script = "key B" } } };
+        var b = new MacroRule { Name = "b", Color = "#FF0000", Script = "key C", UntilRuleId = a.Id };
+        var m = new Macro { Name = "m", Steps = { new KeyStep { Key = "X" } }, Rules = { a, b } };
+        var config = new AppConfig { Macros = { m } };
+        config.Normalize();
+
+        Assert.Empty(m.Rules);
+        Assert.Equal(5, m.Steps.Count);
+        var f = Assert.IsType<IfStep>(m.Steps[0]);
+        Assert.True(f.KeepChecking);
+        Assert.Same(a, f.Rule);
+        Assert.IsType<EndIfStep>(m.Steps[1]);
+        Assert.Same(b, Assert.IsType<IfStep>(m.Steps[2]).Rule);
+        Assert.IsType<EndIfStep>(m.Steps[3]);
+        Assert.IsType<KeyStep>(m.Steps[4]);
+        Assert.Same(a, b.UntilRule(m.AllRules()));
+
+        config.Normalize(); // a second load changes nothing
+        Assert.Equal(5, m.Steps.Count);
+    }
+
+    [Fact]
+    public async Task MovedVariable_StillActsOncePerShowingAcrossLoopPasses()
+    {
+        // A top-level keep-checking IF watches the whole run like a variable did: a spot that stays green
+        // acts once, not once per pass.
+        var rule = new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Script = "key K" };
+        var m = new Macro { Name = "m", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 15 } }, Rules = { rule } };
+        new AppConfig { Macros = { m } }.Normalize();
+        var (engine, sink, _) = Setup(m);
+        sink.Pixel = 0x00FF00;
+        var task = engine.Start(m)!;
+        await WaitFor(() => Downs(sink).Contains("K"));
+        await Task.Delay(300);
+        Assert.Single(Downs(sink), "K");
+        engine.StopAll();
+        await task;
     }
 
     [Fact]

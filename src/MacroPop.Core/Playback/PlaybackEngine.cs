@@ -38,7 +38,8 @@ public sealed class PlaybackEngine
 
     public bool AnyRunning => !_runs.IsEmpty;
     /// <summary>A running macro has rules checking the screen.</summary>
-    public bool AnyWatching => _runs.Values.Any(r => r.Macro.Rules.Any(x => x.Enabled));
+    public bool AnyWatching => _runs.Values.Any(r => r.Macro.Rules.Any(x => x.Enabled)
+        || r.Macro.Steps.Any(s => s is IfStep { KeepChecking: true, Rule.Enabled: true }));
     public IReadOnlyCollection<string> RunningIds => _runs.Keys.ToArray();
     public bool IsRunning(string macroId) => _runs.ContainsKey(macroId);
 
@@ -152,11 +153,13 @@ public sealed class PlaybackEngine
     /// <summary>Check the macro's enabled rules in the background for as long as the run lasts.</summary>
     private void StartRules(Run run, StepContext ctx)
     {
-        var rules = run.Macro.Rules.Where(r => r.Enabled).ToList();
-        if (rules.Count == 0 && !run.Macro.Steps.OfType<IfStep>().Any(s => s.KeepChecking)) return;
+        if (run.Macro.Rules.Count == 0 && !run.Macro.Steps.OfType<IfStep>().Any(s => s.KeepChecking)) return;
+        // Variables and the "keep checking" IFs at the top of the step list watch for the whole run, between passes too.
+        var always = run.Macro.Rules.Where(r => r.Enabled).Select(r => new Watch(r, null))
+            .Concat(TopWatches(run.Macro.Steps)).ToList();
         Task.Factory.StartNew(() =>
         {
-            try { CheckRules(run, ctx, rules); }
+            try { CheckRules(run, ctx, always); }
             catch (OperationCanceledException) { }
             catch (Exception ex) { MacroFailed?.Invoke(run.Macro, ex); run.Cancel(); }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -184,10 +187,25 @@ public sealed class PlaybackEngine
         public List<MacroStep>? Steps;
     }
 
-    private void CheckRules(Run run, StepContext ctx, List<MacroRule> rules)
+    /// <summary>The enabled "keep checking" IFs right at the top level of the steps (not inside another IF).</summary>
+    private List<Watch> TopWatches(IReadOnlyList<MacroStep> steps)
+    {
+        var ends = StepBlocks.Ends(steps);
+        var list = new List<Watch>();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is not IfStep f) continue;
+            int end = ends[i];
+            if (f.KeepChecking && f.Rule.Enabled)
+                list.Add(new Watch(f.Rule, IfScript(f).Concat(steps.Skip(i + 1).Take(end - i - 1)).ToList()));
+            i = end;
+        }
+        return list;
+    }
+
+    private void CheckRules(Run run, StepContext ctx, List<Watch> always)
     {
         var ct = run.Token;
-        var always = rules.Select(r => new Watch(r, null)).ToList();
         var states = new Dictionary<MacroRule, WatchState>();
 
         while (!ct.IsCancellationRequested)
@@ -308,7 +326,8 @@ public sealed class PlaybackEngine
     {
         // The "keep checking" IFs right in this range watch for as long as the macro is in it.
         List<Watch>? watches = null;
-        if (main)
+        bool top = from == 0 && to == steps.Count && ReferenceEquals(steps, c.Run.Macro.Steps);
+        if (main && !top)
             for (int i = from; i < to; i++)
             {
                 if (steps[i] is not IfStep f) continue;
@@ -335,9 +354,9 @@ public sealed class PlaybackEngine
                         {
                             // The box's own script (with its Repeat), then the steps inside the box, then its THEN IFs.
                             var script = IfScript(f);
-                            if (script.Count > 0) DoSteps(script, UntilOf(f.Rule, c.Run.Macro.Rules, c), c);
+                            if (script.Count > 0) DoSteps(script, UntilOf(f.Rule, c.Run.Macro.AllRules(), c), c);
                             if (!RunRange(steps, ends, i + 1, end, c, main, until)) return false;
-                            RunStages(f.Rule, c.Run.Macro.Rules, c, c);
+                            RunStages(f.Rule, c.Run.Macro.AllRules(), c, c);
                         }
                         i = end; // past its END IF
                         break;
@@ -432,8 +451,8 @@ public sealed class PlaybackEngine
             try
             {
                 var actx = ctx with { Run = actor, Token = actor.Token };
-                DoSteps(steps, UntilOf(rule, owner.Macro.Rules, ctx), actx);
-                RunStages(rule, owner.Macro.Rules, ctx, actx);
+                DoSteps(steps, UntilOf(rule, owner.Macro.AllRules(), ctx), actx);
+                RunStages(rule, owner.Macro.AllRules(), ctx, actx);
                 actor.Token.ThrowIfCancellationRequested();
                 done = true;
             }

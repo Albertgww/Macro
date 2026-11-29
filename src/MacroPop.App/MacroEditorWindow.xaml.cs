@@ -127,7 +127,54 @@ public partial class MacroEditorWindow : Window
     {
         // Redrawing the rows would throw away a time box that is being typed in; it redraws once it loses focus.
         if (Keyboard.FocusedElement is TextBox t && StepList.IsAncestorOf(t)) return;
-        StepList.Items.Refresh();
+        RedrawChangedRows();
+    }
+
+    /// <summary>What a step row shows, to tell which rows need redrawing.</summary>
+    private readonly record struct RowLook(string Text, int BoxPart, string Fold, int? DelayMs, int Depth, bool Hidden)
+    {
+        public static RowLook Of(MacroStep s) => new(s.RowText, s.BoxPart, s.FoldGlyph, s.DelayMs, s.Depth, s.Hidden);
+        /// <summary>Same row content (hidden or not does not count).</summary>
+        public bool SameContent(RowLook o) => Text == o.Text && BoxPart == o.BoxPart && Fold == o.Fold && DelayMs == o.DelayMs;
+    }
+
+    private readonly Dictionary<MacroStep, RowLook> _rowLooks = new(ReferenceEqualityComparer.Instance);
+    private List<MacroStep> _rowOrder = new();
+
+    /// <summary>
+    /// Redraw only the step rows whose text, box part or time changed. Redrawing every row after each edit
+    /// rebuilt every IF box too, which made the editor lag on long macros. When steps were added, removed,
+    /// moved or nested differently, everything is redrawn as before (row numbers). Folding an IF box only
+    /// shows or hides the rows inside it.
+    /// </summary>
+    private void RedrawChangedRows()
+    {
+        var steps = _vm.Steps.ToList();
+        bool sameRows = steps.Count == _rowOrder.Count && steps.Zip(_rowOrder).All(p => ReferenceEquals(p.First, p.Second));
+        var looks = new Dictionary<MacroStep, RowLook>(ReferenceEqualityComparer.Instance);
+        foreach (var s in steps) looks[s] = RowLook.Of(s);
+        if (!sameRows || steps.Any(s => !_rowLooks.TryGetValue(s, out var old) || old.Depth != looks[s].Depth))
+        {
+            StepList.Items.Refresh();
+        }
+        else
+        {
+            foreach (var s in steps)
+            {
+                RowLook old = _rowLooks[s], now = looks[s];
+                if (old == now) continue;
+                if (StepList.ItemContainerGenerator.ContainerFromItem(s) is not ListBoxItem row) continue;
+                // A fold: the row style's Hidden trigger does not see the change, so set it on the row itself.
+                if (old.Hidden != now.Hidden) row.Visibility = now.Hidden ? Visibility.Collapsed : Visibility.Visible;
+                if (old.SameContent(now)) continue;
+                // Setting the same content again does nothing, so clear it first: this rebuilds just this row.
+                row.Content = null;
+                row.Content = s;
+            }
+        }
+        _rowOrder = steps;
+        _rowLooks.Clear();
+        foreach (var kv in looks) _rowLooks[kv.Key] = kv.Value;
     }
 
     /// <summary>Enter in a row's time box applies the new time.</summary>
@@ -278,24 +325,67 @@ public partial class MacroEditorWindow : Window
     }
 
     /// <summary>Live "Right now" lines on each open IF, so you can see if it would start.</summary>
+    /// <remarks>
+    /// Reading the screen (GetDC + GetPixel / BitBlt) is slow with desktop composition, often several ms per
+    /// read. Done on the UI thread every tick it made the whole editor lag. So the UI only shows the last values
+    /// read, and a background task reads the same spots again for the next tick. A spot seen for the first time
+    /// is read at once, so a new check never shows a wrong value.
+    /// </remarks>
     private void ShowWatchedColor()
     {
-        if (!TabIf.IsVisible && !TabSteps.IsVisible) return;
+        if (!TabSteps.IsVisible || WindowState == WindowState.Minimized) return;
         var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
-        int Read(int x, int y) { var s = scale.Apply(x, y); return _pixels.GetPixel(s.X, s.Y); }
+        var pixelKeys = new HashSet<(int X, int Y)>();
+        var areaKeys = new HashSet<(int X, int Y, int W, int H)>();
+        int Read(int x, int y)
+        {
+            var s = scale.Apply(x, y);
+            var k = (s.X, s.Y);
+            pixelKeys.Add(k);
+            lock (_pixelCache)
+                if (_pixelCache.TryGetValue(k, out var v)) return v;
+            int rgb = _pixels.GetPixel(s.X, s.Y);
+            lock (_pixelCache) _pixelCache[k] = rgb;
+            return rgb;
+        }
         (int[]?, int, int) Grab(int x, int y, int w, int h)
         {
             var p = scale.Apply(x, y);
             var s = scale.Apply(w, h);
             int sw = Math.Max(1, s.X), sh = Math.Max(1, s.Y);
-            return (_pixels.Capture(p.X, p.Y, sw, sh), sw, sh);
+            var k = (p.X, p.Y, sw, sh);
+            areaKeys.Add(k);
+            lock (_areaCache)
+                if (_areaCache.TryGetValue(k, out var v)) return (v, sw, sh);
+            var px = _pixels.Capture(p.X, p.Y, sw, sh);
+            lock (_areaCache) _areaCache[k] = px;
+            return (px, sw, sh);
         }
-        if (TabIf.IsVisible) foreach (var r in _vm.Rules) if (r.Expanded) r.ShowNow(Read, Grab);
         // Every open IF box in the step list shows live whether its checks hold.
-        if (TabSteps.IsVisible)
-            foreach (var f in _vm.Steps.OfType<IfStep>())
-                if (!f.Hidden && !f.Rule.Collapsed) _vm.IfVm(f).ShowNow(Read, Grab);
+        foreach (var f in _vm.Steps.OfType<IfStep>())
+            if (!f.Hidden && !f.Rule.Collapsed) _vm.IfVm(f).ShowNow(Read, Grab);
+
+        if (_reading || (pixelKeys.Count == 0 && areaKeys.Count == 0)) return;
+        _reading = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                var pixels = pixelKeys.ToDictionary(k => k, k => _bgPixels.GetPixel(k.X, k.Y));
+                var areas = areaKeys.ToDictionary(k => k, k => _bgPixels.Capture(k.X, k.Y, k.W, k.H));
+                // Spots no longer watched drop out of the caches.
+                lock (_pixelCache) { _pixelCache.Clear(); foreach (var kv in pixels) _pixelCache[kv.Key] = kv.Value; }
+                lock (_areaCache) { _areaCache.Clear(); foreach (var kv in areas) _areaCache[kv.Key] = kv.Value; }
+            }
+            catch { /* a failed read keeps the old values */ }
+            finally { _reading = false; }
+        });
     }
+
+    private readonly Input.InputSender _bgPixels = new();
+    private readonly Dictionary<(int X, int Y), int> _pixelCache = new();
+    private readonly Dictionary<(int X, int Y, int W, int H), int[]?> _areaCache = new();
+    private volatile bool _reading;
 
     /// <summary>The ▾ / ▸ arrow on an IF row folds or opens its block.</summary>
     private void Fold_Click(object sender, RoutedEventArgs e)
@@ -367,38 +457,18 @@ public partial class MacroEditorWindow : Window
 
     // ------------------------------------------------------------------ variables
 
-    /// <summary>The Steps / IF → DO / Settings tabs under the title bar.</summary>
+    /// <summary>The Steps / Settings tabs under the title bar.</summary>
     private void EditTab_Checked(object sender, RoutedEventArgs e)
     {
-        if (TabSteps is null || TabIf is null || TabSettings is null) return; // still loading
+        if (TabSteps is null || TabSettings is null) return; // still loading
         TabSteps.Visibility = TabStepsBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        TabIf.Visibility = TabIfBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         TabSettings.Visibility = TabSettingsBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void AddRule_Click(object sender, RoutedEventArgs e)
-    {
-        var p = System.Windows.Forms.Cursor.Position;
-        _vm.AddRule(_pixels.GetPixel(p.X, p.Y));
-        TabIfBtn.IsChecked = true;
-        _vm.Controller.Flash("New IF · pick its spot with ◎ or an area with ▭");
     }
 
     private static ViewModels.RuleViewModel? RuleOf(object sender) =>
         sender is FrameworkElement { DataContext: ViewModels.RuleViewModel r } ? r : null;
 
-    private void DeleteRule_Click(object sender, RoutedEventArgs e)
-    {
-        if (RuleOf(sender) is not { } r) return;
-        if (MessageBox.Show(this, $"Delete \"{r.Title}\"?", "Macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-            _vm.DeleteRule(r);
-    }
-
-    private void DuplicateRule_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.DuplicateRule(r); }
-    private void MoveRuleUp_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.MoveRule(r, -1); }
-    private void MoveRuleDown_Click(object sender, RoutedEventArgs e) { if (RuleOf(sender) is { } r) _vm.MoveRule(r, +1); }
-
-    /// <summary>The ⋯ button on a variable opens its menu (move, copy).</summary>
+    /// <summary>A ⋯ button opens its menu under it.</summary>
     private void RuleMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { ContextMenu: { } menu } b) return;
@@ -407,7 +477,6 @@ public partial class MacroEditorWindow : Window
         menu.DataContext = b.DataContext;
         menu.IsOpen = true;
     }
-
 
     private void PickCheck_Click(object sender, RoutedEventArgs e)
     {

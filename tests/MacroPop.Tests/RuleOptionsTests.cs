@@ -278,7 +278,7 @@ public class RuleOptionsTests
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "config.json"),
                 "{\"version\":1,\"macros\":[{\"name\":\"m\",\"rules\":[{\"x\":5,\"y\":6,\"color\":\"#123456\",\"script\":\"key F\"}]}]}");
-            var r = new ConfigStore(dir).Load().Macros.Single(x => x.Name == "m").Rules.Single();
+            var r = new ConfigStore(dir).Load().Macros.Single(x => x.Name == "m").AllRules().Single();
             Assert.NotNull(r.MoreChecks);
             Assert.Empty(r.MoreChecks);
             Assert.False(r.MatchAny);
@@ -309,7 +309,7 @@ public class RuleOptionsTests
                 },
             });
             store.Save(cfg);
-            var r = new ConfigStore(dir).Load().Macros.Single(x => x.Name == "m").Rules.Single();
+            var r = new ConfigStore(dir).Load().Macros.Single(x => x.Name == "m").AllRules().Single();
             Assert.Equal((RuleAfter.RestartMacro, 1, 2, 3, 4, true), (r.After, r.HoldMs, r.CooldownMs, r.MaxTimes, r.StartDelayMs, r.Collapsed));
             Assert.True(r.MatchAny);
             var c = Assert.Single(r.MoreChecks);

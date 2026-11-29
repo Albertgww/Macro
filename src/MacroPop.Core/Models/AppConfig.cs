@@ -91,6 +91,8 @@ public sealed class AppConfig
                 r.MacroName = byId.TryGetValue(r.MacroId ?? "", out var t) ? t.Name : "";
         }
         foreach (var m in Macros.ToList()) MigrateWatcher(m, byId);
+        // 1.10: the IF → DO tab is gone; its variables become IF boxes in the step list.
+        foreach (var m in Macros) m.MoveRulesIntoSteps();
         Settings.Popup.ItemCount = Math.Clamp(Settings.Popup.ItemCount, 5, 8);
     }
 

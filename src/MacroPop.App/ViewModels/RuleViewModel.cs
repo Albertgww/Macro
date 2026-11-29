@@ -188,7 +188,7 @@ public sealed class RuleViewModel : ObservableObject
     /// <summary>"Just once", "until a new picture shows", then every other IF of this macro.</summary>
     public IReadOnlyList<UntilChoice> UntilChoices =>
         new[] { new UntilChoice(null, "Just once"), new UntilChoice(UntilPicture, "Until a picture shows (drag a box)") }
-            .Concat(_owner.Rules.Where(r => r != this && r != Parent).Select(r => new UntilChoice(r.Rule.Id, $"Until \"{r.Title}\" sees its spot")))
+            .Concat(_owner.AllRuleVms.Where(r => r != this && r != Parent).Select(r => new UntilChoice(r.Rule.Id, $"Until \"{r.Title}\" sees its spot")))
             .ToList();
 
     /// <summary>
@@ -237,7 +237,7 @@ public sealed class RuleViewModel : ObservableObject
     /// <summary>The list of other IFs changed (added, removed, renamed).</summary>
     internal void RefreshUntil()
     {
-        if (Rule.UntilRuleId is { } id && !_owner.Rules.Any(r => r != this && r != Parent && r.Rule.Id == id)) Rule.UntilRuleId = null;
+        if (Rule.UntilRuleId is { } id && !_owner.AllRuleVms.Any(r => r != this && r != Parent && r.Rule.Id == id)) Rule.UntilRuleId = null;
         Raise(nameof(UntilChoices));
         Raise(nameof(UntilRuleId));
         Raise(nameof(Summary));
@@ -278,7 +278,7 @@ public sealed class RuleViewModel : ObservableObject
             var extras = "";
             if (Rule.UntilCheck is { } uc)
                 extras += uc.IsArea ? " · until picture" : $" · until {uc.X},{uc.Y}";
-            else if (Rule.UntilRule(_owner.Rules.Select(r => r.Rule)) is { } u)
+            else if (Rule.UntilRule(_owner.AllRuleVms.Select(r => r.Rule)) is { } u)
                 extras += $" · until {(u.Name.Length > 0 ? u.Name : "Variable")}";
             if (Rule.Then is { Count: > 0 } then) extras += $" · +{then.Count} THEN IF";
             if (Rule.HoldMs > 0) extras += $" · hold {Rule.HoldMs}ms";
@@ -289,7 +289,7 @@ public sealed class RuleViewModel : ObservableObject
     }
 
     public bool Enabled { get => Rule.Enabled; set { Rule.Enabled = value; Changed(); } }
-    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); if (Step is null) _owner.RefreshRuleNames(this); } }
+    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); _owner.RefreshRuleNames(this); } }
 
     /// <summary>How close each color must be; applies to every check.</summary>
     public int Tolerance

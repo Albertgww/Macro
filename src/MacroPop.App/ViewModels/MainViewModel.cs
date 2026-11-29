@@ -82,7 +82,9 @@ public sealed class MainViewModel : ObservableObject
         ExportMacroCommand = new RelayCommand(ExportMacro, () => SelectedMacro is not null);
         ImportCommand = new RelayCommand(Import);
         PasteImportCommand = new RelayCommand(PasteImport);
-        AddStepCommand = new RelayCommand(AddStep, () => SelectedMacro is not null);
+        AddStepCommand = new RelayCommand(() => AddStep(NewStepKind), () => SelectedMacro is not null);
+        AddIfHereCommand = new RelayCommand(() => AddStep(MacroStep.IfOnceKind), () => SelectedMacro is not null);
+        AddIfWatchCommand = new RelayCommand(() => AddStep(MacroStep.IfWatchKind), () => SelectedMacro is not null);
         DeleteStepCommand = new RelayCommand(DeleteStep, () => SelectedStep is not null);
         DuplicateStepCommand = new RelayCommand(DuplicateStep, () => SelectedStep is not null);
         MoveStepUpCommand = new RelayCommand(() => MoveStep(-1), () => SelectedStep is not null && Steps.IndexOf(SelectedStep) > 0);
@@ -311,7 +313,9 @@ public sealed class MainViewModel : ObservableObject
 
     // ------------------------------------------------------------------ option lists
 
-    public IReadOnlyList<string> StepKinds => MacroStep.AllKinds;
+    /// <summary>The add bar's kinds; IF boxes have their own row.</summary>
+    public IReadOnlyList<string> StepKinds { get; } =
+        MacroStep.AllKinds.Where(k => k is not (MacroStep.IfOnceKind or MacroStep.IfWatchKind)).ToList();
     public Array KeyActions { get; } = Enum.GetValues(typeof(KeyAction));
     public Array MouseButtons { get; } = Enum.GetValues(typeof(Core.Models.MouseButton));
     public Array ButtonActions { get; } = Enum.GetValues(typeof(ButtonAction));
@@ -420,35 +424,21 @@ public sealed class MainViewModel : ObservableObject
     public string? FindMacroIdByName(string name) =>
         Config.Macros.FirstOrDefault(m => m.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
 
-    /// <summary>The selected macro's IF pixel THEN script rules.</summary>
+    /// <summary>The selected macro's old variables (moved into the step list on load, so normally none).</summary>
     public ObservableCollection<RuleViewModel> Rules { get; } = new();
 
-    public bool HasRules => Rules.Count > 0;
-    public bool NoRules => Rules.Count == 0;
-
-    /// <summary>The variables part of the Steps box is folded shut (remembered).</summary>
-    public bool VariablesFolded
-    {
-        get => IsFolded("EDIT/VARIABLES");
-        set { SetFolded("EDIT/VARIABLES", value); Raise(); Raise(nameof(VariablesOpen)); }
-    }
-    public bool VariablesOpen => !VariablesFolded;
-
-    /// <summary>Header of the variables part, with how many there are.</summary>
-    public string VariablesHeader => Rules.Count == 0 ? "◉ IF → DO" : $"◉ IF → DO ({Rules.Count})";
+    /// <summary>Every IF of the selected macro (old variables and the IF boxes in the steps), for "Repeat until" lists.</summary>
+    public IEnumerable<RuleViewModel> AllRuleVms => Rules.Concat(Steps.OfType<IfStep>().Select(IfVm));
 
     private void RulesChanged()
     {
-        Raise(nameof(HasRules));
-        Raise(nameof(NoRules));
-        Raise(nameof(VariablesHeader));
-        foreach (var r in Rules) r.RefreshUntil();
+        foreach (var r in AllRuleVms) r.RefreshUntil();
     }
 
     /// <summary>A rule was renamed: the other rules' "until" lists show its name.</summary>
     internal void RefreshRuleNames(RuleViewModel renamed)
     {
-        foreach (var r in Rules) if (r != renamed || r.Stages.Count > 0) r.RefreshUntil();
+        foreach (var r in AllRuleVms) if (r != renamed || r.Stages.Count > 0) r.RefreshUntil();
     }
 
     private void LoadRules()
@@ -458,71 +448,12 @@ public sealed class MainViewModel : ObservableObject
         {
             // Ids must be unique inside a macro, so "until" points at one rule (older files have none).
             var seen = new HashSet<string>();
-            foreach (var r in m.Rules)
+            foreach (var r in m.AllRules())
                 if (string.IsNullOrEmpty(r.Id) || !seen.Add(r.Id)) { r.Id = MacroRule.NewId(); seen.Add(r.Id); }
             foreach (var r in m.Rules) Rules.Add(new RuleViewModel(this, r));
         }
         RulesChanged();
         Raise(nameof(OtherMacros));
-    }
-
-    /// <summary>New variable watching the spot under the mouse, with its color now.</summary>
-    public RuleViewModel? AddRule(int rgb)
-    {
-        if (SelectedMacro is not { } m) return null;
-        var cur = System.Windows.Forms.Cursor.Position;
-        var p = ScreenScaleOf(m).Invert(cur.X, cur.Y);
-        int n = 1;
-        while (m.Rules.Any(r => r.Name == $"If {n}")) n++;
-        var rule = new MacroRule
-        {
-            Name = $"If {n}",
-            X = p.X, Y = p.Y,
-            Color = $"#{rgb:X6}",
-            Script = "click\nwait 500",
-        };
-        m.Rules.Add(rule);
-        var vm = new RuleViewModel(this, rule);
-        Rules.Add(vm);
-        RulesChanged();
-        Edited();
-        return vm;
-    }
-
-    /// <summary>Copy a variable (it goes right after the original).</summary>
-    public void DuplicateRule(RuleViewModel rule)
-    {
-        if (SelectedMacro is not { } m) return;
-        var copy = rule.Rule.Clone();
-        copy.Id = MacroRule.NewId();
-        copy.Name = (copy.Name.Length > 0 ? copy.Name : "Variable") + " copy";
-        copy.Collapsed = false;
-        int i = m.Rules.IndexOf(rule.Rule) + 1;
-        m.Rules.Insert(i, copy);
-        Rules.Insert(i, new RuleViewModel(this, copy));
-        RulesChanged();
-        Edited();
-    }
-
-    /// <summary>Move a variable up or down; the order is only how they are shown.</summary>
-    public void MoveRule(RuleViewModel rule, int by)
-    {
-        if (SelectedMacro is not { } m) return;
-        int i = m.Rules.IndexOf(rule.Rule), j = i + by;
-        if (i < 0 || j < 0 || j >= m.Rules.Count) return;
-        m.Rules.RemoveAt(i);
-        m.Rules.Insert(j, rule.Rule);
-        Rules.Move(i, j);
-        Edited();
-    }
-
-    public void DeleteRule(RuleViewModel rule)
-    {
-        if (SelectedMacro is not { } m) return;
-        m.Rules.Remove(rule.Rule);
-        Rules.Remove(rule);
-        RulesChanged();
-        Edited();
     }
 
     public bool HasSelectedMacro => SelectedMacro is not null;
@@ -551,10 +482,16 @@ public sealed class MainViewModel : ObservableObject
     public RuleViewModel? SelectedIfVm { get; private set; }
 
     private bool _layoutQueued;
+    private bool _untilQueued;
 
-    /// <summary>Work out the IF blocks again (indents, folded rows) and redraw the step rows, once things settle.</summary>
-    public void RelayoutSteps()
+    /// <summary>
+    /// Work out the IF blocks again (indents, folded rows) and redraw the step rows, once things settle.
+    /// <paramref name="refreshUntil"/> false skips rebuilding every IF's "Repeat until" list: folding a box
+    /// does not change which IFs there are, and rebuilding those lists made folding slow.
+    /// </summary>
+    public void RelayoutSteps(bool refreshUntil = true)
     {
+        _untilQueued |= refreshUntil;
         if (_layoutQueued) return;
         _layoutQueued = true;
         Application.Current.Dispatcher.BeginInvoke(() =>
@@ -562,6 +499,8 @@ public sealed class MainViewModel : ObservableObject
             _layoutQueued = false;
             StepBlocks.Layout(Steps);
             if (SelectedStep is { Hidden: true } hidden) SelectedStep = OpenBlockOf(hidden);
+            if (_untilQueued) foreach (var r in AllRuleVms) r.RefreshUntil();
+            _untilQueued = false;
             StepsDisplayChanged?.Invoke();
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -580,8 +519,8 @@ public sealed class MainViewModel : ObservableObject
     public void ToggleFold(IfStep f)
     {
         f.Rule.Collapsed = !f.Rule.Collapsed;
-        Edited();
-        RelayoutSteps();
+        Controller.MarkDirty(); // only saved; no hotkey or trigger settings change
+        RelayoutSteps(refreshUntil: false);
     }
 
     public string NewStepKind
@@ -720,10 +659,10 @@ public sealed class MainViewModel : ObservableObject
 
     // ------------------------------------------------------------------ steps
 
-    private void AddStep()
+    private void AddStep(string kind)
     {
         if (SelectedMacro is null) return;
-        var step = MacroStep.Create(NewStepKind);
+        var step = MacroStep.Create(kind);
         if (step is MouseMoveStep or WaitForPixelStep)
         {
             // Pre-fill with the current cursor position; handy for coordinates.
@@ -1239,6 +1178,8 @@ public sealed class MainViewModel : ObservableObject
     public ICommand ImportCommand { get; }
     public ICommand PasteImportCommand { get; }
     public ICommand AddStepCommand { get; }
+    public ICommand AddIfHereCommand { get; }
+    public ICommand AddIfWatchCommand { get; }
     public ICommand DeleteStepCommand { get; }
     public ICommand DuplicateStepCommand { get; }
     public ICommand MoveStepUpCommand { get; }

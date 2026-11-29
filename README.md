@@ -90,8 +90,8 @@ input like every macro tool. The source code is all in this repository.
   main window and opens just to its right (to its left when there is no room; centered when opened from the pop-up
   while the main window is hidden). It stays on top of other apps, so you can edit while you look at the app the macro
   is for (except while a macro runs, so it never covers what the macro watches). There is one editor; opening another macro switches it. It closes by itself when the macro is deleted.
-- The editor has three tabs: **Steps** (the step list, with the selected step's settings under it), **IF → DO**
-  (see below) and **Settings** (name, icon, folder, hotkey, playback; group and tags under **More**).
+- The editor has two tabs: **Steps** (the step list, with the selected step's settings under it) and **Settings**
+  (name, icon, folder, hotkey, playback; group and tags under **More**).
 - Changes save as you type. **{✓ DONE}** (or `Ctrl+S`) closes the editor. The bottom bar also has test run,
   **⋯** (make a copy, export) and ✕ delete. Rarely needed options sit under **More** in each place.
 - **TEXT SIZE** on the General page makes the text bigger; the window keeps its size and the pages scroll.
@@ -104,20 +104,20 @@ input like every macro tool. The source code is all in this repository.
   `Enter` edit, `Del` deletes the selected macro or step.
 - Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
 - Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
-- **IF → DO**: while the macro runs, each IF watches the screen and does its own steps (DO THIS) when its checks are
-  true. A check is
-  either one pixel's color (◎, hold the mouse over it for 3 seconds) or an area (▭ or **+ ADD AREA**: drag a box over
+- **IF boxes in the step list:** add them from the **IF → DO** row under the add bar: **+ CHECK HERE** or
+  **+ KEEP CHECKING**. A new IF watches the spot under the mouse and gets an END IF under it. The box folds (▾)
+  and ends at its END IF; boxes can go inside boxes, as deep as you like. When its checks hold it does its own
+  DO THIS script, then the steps inside the box, then each THEN IF in turn. "Check here" looks once when the macro
+  gets to it (or waits up to a set time); "keep checking" watches in the background while the macro is inside the
+  box around it (the whole run at the top level). **More options** in a box: pause the macro, put the mouse back,
+  hold, wait between, most times, ignore after start, color closeness, check every.
+- A check is either one pixel's color (◎, hold the mouse over it for 3 seconds) or an area (▭ or **+ ADD AREA**: drag a box over
   the screen, like selecting on the desktop). An area check is true when the area looks the same as when it was
   picked; "same when at least N % matches" sets how strict it is. The editor shows live whether each check holds.
 - **Repeat** under each DO THIS: just once, until a picture shows (drag a box), or until another IF's checks hold.
 - **+ THEN IF** adds steps in a row: after DO THIS, wait for the next IF's checks, then do its steps, and so on.
   "Give up waiting after" skips a THEN IF that never shows; the ones after it still run.
-- **IF blocks in the step list:** add **IF (check here)** or **IF (keep checking)** as a step. It makes a box that
-  folds (▾) and ends at its END IF; boxes can go inside boxes, as deep as you like. Each box has the same checks,
-  DO THIS script, Repeat and **+ THEN IF** as a variable on the IF → DO tab. When its checks hold it does DO THIS,
-  then the steps inside the box, then each THEN IF in turn. "Check here" looks once when the macro gets to it (or
-  waits up to a set time); "keep checking" watches in the background while the macro is inside the box around it
-  (the whole run at the top level).
+- Variables from older versions turn into "keep checking" IF boxes at the top of the step list when the config loads.
 - **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
 
 ### The pop-up
