@@ -116,7 +116,7 @@
                 </ListBox.ItemsPanel>
                 <ListBoxItem Tag="MACROS" IsSelected="True"><TextBlock Text="▶ MACROS" /></ListBoxItem>
                 <ListBoxItem Tag="POP-UP"><TextBlock Text="◫ POP-UP" /></ListBoxItem>
-                <ListBoxItem Tag="TRIGGERS"><TextBlock Text="◆ TRIGGERS" /></ListBoxItem>
+                <ListBoxItem Tag="HOTKEYS"><TextBlock Text="◆ HOTKEYS" /></ListBoxItem>
                 <ListBoxItem Tag="GENERAL"><TextBlock Text="≡ GENERAL" /></ListBoxItem>
             </ListBox>
         </Border>
@@ -142,10 +142,15 @@
                                         ToolTip="Record what you do next into the selected folder. This window minimizes; press the record hotkey to stop.">● REC</Button>
                                 <Button Content="+ FOLDER" Command="{Binding NewFolderCommand}"
                                         ToolTip="New folder: pick the apps its macros show up in" />
-                                <Button Content="IMPORT" Style="{StaticResource Btn.Dim}" Command="{Binding ImportCommand}"
-                                        ToolTip="Add shared macros or a folder from a .macropop.json file. You can also drop the file on this window." />
-                                <Button Content="PASTE" Style="{StaticResource Btn.Dim}" Command="{Binding PasteImportCommand}"
-                                        ToolTip="Add shared macros or a folder that someone copied as text (⇪ → Copy as text)" />
+                                <Button Content="IMPORT ▾" Style="{StaticResource Btn.Dim}" Click="OpenMenu_Click"
+                                        ToolTip="Add shared macros or a folder: from a file, or from text someone copied. You can also drop a file on this window.">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="From a file…" Command="{Binding ImportCommand}" />
+                                            <MenuItem Header="From copied text" Command="{Binding PasteImportCommand}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
                             </WrapPanel>
                         <Grid>
                         <ListBox x:Name="MacroList" TextOptions.TextRenderingMode="Grayscale" ItemsSource="{Binding LibraryItems}" SelectedItem="{Binding SelectedLibraryItem}"
@@ -214,21 +219,9 @@
                                                     CommandParameter="{Binding}">
                                                 <theme:PixelText Text="+" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
-                                            <Button Style="{StaticResource RowChip}" Click="Share_Click"
-                                                    ToolTip="Share this folder with all its macros: save a file or copy as text">
-                                                <theme:PixelText Text="⇪" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Button>
-                                            <Button Style="{StaticResource RowChip}" Tag="{DynamicResource Brush.Icon}"
-                                                    ToolTip="Folder settings: name, apps, pop-up on/off (Enter also works)"
-                                                    Command="{Binding DataContext.FolderSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}">
+                                            <Button Style="{StaticResource RowChip}" Tag="{DynamicResource Brush.Icon}" Click="RowMenu_Click"
+                                                    ToolTip="Folder settings, share or delete">
                                                 <theme:PixelText Text="⋯" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Button>
-                                            <Button Style="{StaticResource HoverChip}" Tag="{DynamicResource Brush.Danger}"
-                                                    ToolTip="Delete this folder (asks first). Its macros stay, outside any folder."
-                                                    Command="{Binding DataContext.DeleteFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}">
-                                                <theme:PixelText Text="✕" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
                                         </StackPanel>
                                     </Grid>
@@ -286,10 +279,6 @@
                                                     Visibility="{Binding RecentlyUpdated, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="NEW REC" FontSize="16.25" Foreground="{DynamicResource Brush.Accent}" />
                                             </Border>
-                                            <Button Style="{StaticResource HoverChip}" Click="Share_Click"
-                                                    ToolTip="Share this macro: save a file or copy as text">
-                                                <theme:PixelText Text="⇪" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Button>
                                             <!-- edit: opens the editor to the right of this window -->
                                             <Button Style="{StaticResource RowChip}"
                                                     ToolTip="Edit this macro (double-click or Enter also work)"
@@ -297,12 +286,10 @@
                                                     CommandParameter="{Binding}">
                                                 <theme:PixelText Text="✎" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
-                                            <!-- delete (asks first) -->
-                                            <Button Style="{StaticResource HoverChip}" Tag="{DynamicResource Brush.Danger}"
-                                                    ToolTip="Delete this macro (asks first)"
-                                                    Command="{Binding DataContext.DeleteMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}">
-                                                <theme:PixelText Text="✕" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <!-- ⋯: share, make a copy, delete -->
+                                            <Button Style="{StaticResource HoverChip}" Tag="{DynamicResource Brush.Icon}" Click="RowMenu_Click"
+                                                    ToolTip="Share, make a copy or delete">
+                                                <theme:PixelText Text="⋯" PixelSize="2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Button>
                                         </StackPanel>
                                     </Grid>
@@ -312,7 +299,7 @@
                         </ListBox>
                         <TextBlock IsHitTestVisible="False" Margin="8,6" FontSize="13" LineHeight="16" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Brush.Dim}"
-                                   Text="NO MACROS FOUND.">
+                                   Text="No macros yet. Use + NEW to make one, or ● REC to record what you do.">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -332,14 +319,18 @@
             <!-- ===== POP-UP ===== -->
             <ScrollViewer x:Name="PagePopup" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,6,0">
-                    <Border Style="{StaticResource Section}" Tag="Fold">
+                    <Border Style="{StaticResource Section}" Visibility="{Binding ShowHowTo, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource HeadIcon}" Text="?" />
-                                <TextBlock Style="{StaticResource HeadText}" Text="How to use" />
-                            </StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="GOT IT ✕" Style="{StaticResource Btn.Dim}" Command="{Binding HideHowToCommand}"
+                                        ToolTip="Hide these tips (Show tips again on the General page)" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource HeadIcon}" Text="?" />
+                                    <TextBlock Style="{StaticResource HeadText}" Text="HOW TO USE" />
+                                </StackPanel>
+                            </DockPanel>
                             <StackPanel>
-                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="1  " /><Run Text="Hold the pop-up button (Mouse 4, change it on Triggers)." /></TextBlock>
+                            <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="1  " /><Run Text="Hold the pop-up button (Mouse 4; change it below)." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="2  " /><Run Text="Move onto a macro and let go to run it. Let go anywhere else to cancel." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="3  " /><Run Text="Pick a running macro again to stop it. Hold the button for 6 seconds to stop all." /></TextBlock>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="18"><Run Foreground="{DynamicResource Brush.Accent}" Text="4  " /><Run Text="A quick tap still works as a normal click. In games, use borderless windowed." /></TextBlock>
@@ -349,8 +340,36 @@
                     <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource HeadIcon}" Text="◆" />
+                                <TextBlock Style="{StaticResource HeadText}" Text="OPEN IT WITH" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Lbl}" Text="BUTTON OR KEY" />
+                            <c:HotkeyBox x:Name="TriggerBox" Hotkey="{Binding Settings.Trigger.Input}" AllowEmpty="False" />
+                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
+                                       Text="{Binding Warning, ElementName=TriggerBox}"
+                                       Visibility="{Binding Warning, ElementName=TriggerBox, Converter={StaticResource TextToVis}}" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="MODE" />
+                            <ComboBox ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding Settings.Trigger.Mode}"
+                                      ToolTip="Hold: hold to open, a quick tap passes through. Double-tap: tap, then hold." />
+                            <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Style="{StaticResource Lbl}" Text="HOLD THRESHOLD (MS)" />
+                                    <TextBox Text="{Binding Settings.Trigger.HoldThresholdMs, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Margin="6,0,0,0">
+                                    <TextBlock Style="{StaticResource Lbl}" Text="DOUBLE-TAP (MS)" />
+                                    <TextBox Text="{Binding Settings.Trigger.DoubleTapWindowMs, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            </Expander>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Section}" Tag="Fold">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◫" />
-                                <TextBlock Style="{StaticResource HeadText}" Text="APPEARANCE" />
+                                <TextBlock Style="{StaticResource HeadText}" Text="LOOK" />
                             </StackPanel>
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,6,0">
@@ -374,24 +393,28 @@
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="◷" />
                                 <TextBlock Style="{StaticResource HeadText}" Text="BEHAVIOUR" />
                             </StackPanel>
-                            <UniformGrid Columns="2">
-                                <StackPanel Margin="0,0,6,0">
-                                    <TextBlock Style="{StaticResource Lbl}" Text="OPEN DELAY (MS)" />
-                                    <TextBox Text="{Binding Settings.Popup.OpenDelayMs, UpdateSourceTrigger=PropertyChanged}"
-                                             ToolTip="How long the trigger is held before the pop-up shows" />
-                                </StackPanel>
-                                <StackPanel Margin="6,0,0,0">
-                                    <TextBlock Style="{StaticResource Lbl}" Text="ITEMS" />
-                                    <ComboBox ItemsSource="{Binding ItemCounts}" SelectedItem="{Binding Settings.Popup.ItemCount}" />
-                                </StackPanel>
-                            </UniformGrid>
-                            <TextBlock Style="{StaticResource Lbl}" Text="AUTO-CLOSE AFTER (MS)" />
-                            <TextBox Text="{Binding Settings.Popup.AutoFadeMs, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Lbl}" Text="MACROS SHOWN" />
+                            <ComboBox ItemsSource="{Binding ItemCounts}" SelectedItem="{Binding Settings.Popup.ItemCount}" />
                             <CheckBox Content="FLASH WHEN A MACRO RUNS" Margin="0,12,0,0" IsChecked="{Binding Settings.Popup.ShowFlash}" />
-                            <TextBlock Style="{StaticResource Lbl}"
-                                       Text="{Binding Settings.Popup.LockedCursorSpeed, StringFormat='POINTER SPEED IN GAMES {0:0.0}×'}" />
-                            <Slider Minimum="0.2" Maximum="3" Value="{Binding Settings.Popup.LockedCursorSpeed}"
-                                    ToolTip="Games that lock the mouse cursor: the pop-up shows its own pointer. This sets how fast it moves." />
+                            <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                                <StackPanel>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Style="{StaticResource Lbl}" Text="OPEN DELAY (MS)" />
+                                            <TextBox Text="{Binding Settings.Popup.OpenDelayMs, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="How long the trigger is held before the pop-up shows" />
+                                        </StackPanel>
+                                        <StackPanel Margin="6,0,0,0">
+                                            <TextBlock Style="{StaticResource Lbl}" Text="AUTO-CLOSE (MS)" />
+                                            <TextBox Text="{Binding Settings.Popup.AutoFadeMs, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <TextBlock Style="{StaticResource Lbl}"
+                                               Text="{Binding Settings.Popup.LockedCursorSpeed, StringFormat='POINTER SPEED IN GAMES {0:0.0}×'}" />
+                                    <Slider Minimum="0.2" Maximum="3" Value="{Binding Settings.Popup.LockedCursorSpeed}"
+                                            ToolTip="Games that lock the mouse cursor: the pop-up shows its own pointer. This sets how fast it moves." />
+                                </StackPanel>
+                            </Expander>
                             <WrapPanel Margin="0,12,0,0">
                                 <Button Content="PREVIEW POP-UP" Command="{Binding PreviewPopupCommand}" />
                                 <Button Content="OPEN MORE… LIST" Style="{StaticResource Btn.Dim}" Command="{Binding ShowMoreCommand}" />
@@ -401,40 +424,14 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ===== TRIGGERS ===== -->
-            <ScrollViewer x:Name="PageTriggers" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <!-- ===== HOTKEYS: stop / pause / record, and how recording works ===== -->
+            <ScrollViewer x:Name="PageHotkeys" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,6,0">
                     <Border Style="{StaticResource Section}" Tag="Fold">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource HeadIcon}" Text="◆" />
-                                <TextBlock Style="{StaticResource HeadText}" Text="POP-UP TRIGGER" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource Lbl}" Text="BUTTON OR KEY" />
-                            <c:HotkeyBox x:Name="TriggerBox" Hotkey="{Binding Settings.Trigger.Input}" AllowEmpty="False" />
-                            <TextBlock Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="{Binding Warning, ElementName=TriggerBox}"
-                                       Visibility="{Binding Warning, ElementName=TriggerBox, Converter={StaticResource TextToVis}}" />
-                            <TextBlock Style="{StaticResource Lbl}" Text="MODE" />
-                            <ComboBox ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding Settings.Trigger.Mode}"
-                                      ToolTip="Hold: hold to open, a quick tap passes through. Double-tap: tap, then hold." />
-                            <UniformGrid Columns="2">
-                                <StackPanel Margin="0,0,6,0">
-                                    <TextBlock Style="{StaticResource Lbl}" Text="HOLD THRESHOLD (MS)" />
-                                    <TextBox Text="{Binding Settings.Trigger.HoldThresholdMs, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                                <StackPanel Margin="6,0,0,0">
-                                    <TextBlock Style="{StaticResource Lbl}" Text="DOUBLE-TAP (MS)" />
-                                    <TextBox Text="{Binding Settings.Trigger.DoubleTapWindowMs, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                            </UniformGrid>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Section}" Tag="Fold">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="!" />
-                                <TextBlock Style="{StaticResource HeadText}" Text="GLOBAL HOTKEYS" />
+                                <TextBlock Style="{StaticResource HeadText}" Text="HOTKEYS" />
                             </StackPanel>
                             <!-- stop all = hold the pop-up button (set above) for 6 seconds; shown here, not editable -->
                             <TextBlock Style="{StaticResource Lbl}" Text="STOP ALL" />
@@ -458,6 +455,8 @@
                             <CheckBox Margin="0,12,0,0" IsChecked="{Binding Settings.Recording.IgnoreMouseMovement}">
                                 <TextBlock TextWrapping="Wrap" Text="IGNORE MOUSE MOVEMENT" ToolTip="Clicks still keep their position" />
                             </CheckBox>
+                            <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                            <StackPanel>
                             <TextBlock Style="{StaticResource Lbl}" Text="MOUSE POSITIONS" />
                             <ComboBox ItemsSource="{Binding CoordinateModes}" SelectedItem="{Binding Settings.Recording.CoordinateMode}" />
                             <UniformGrid Columns="2">
@@ -470,6 +469,8 @@
                                     <TextBox Text="{Binding Settings.Recording.MinWaitMs, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </UniformGrid>
+                            </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -486,6 +487,7 @@
                             </StackPanel>
                             <CheckBox Content="START WITH WINDOWS" Margin="0,12,0,0" IsChecked="{Binding StartWithWindows}" />
                             <CheckBox Content="CLOSE TO TRAY" IsChecked="{Binding Settings.General.MinimizeToTray}" />
+                            <CheckBox Content="SHOW TIPS ON THE POP-UP PAGE" IsChecked="{Binding ShowHowTo}" />
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Style="{StaticResource Lbl}" Text="THEME" />
@@ -606,10 +608,9 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
                                        LineHeight="15" TextWrapping="Wrap"
-                                       Text="SAVED AUTOMATICALLY. LAST 10 BACKUPS KEPT." />
+                                       Text="Saved automatically. The last 10 backups are kept." />
                             <WrapPanel Margin="0,10,0,0">
                                 <Button Content="OPEN DATA FOLDER" Command="{Binding OpenDataFolderCommand}" />
-                                <Button Content="IMPORT" Style="{StaticResource Btn.Dim}" Command="{Binding ImportCommand}" />
                                 <Button Content="ADD SAMPLES" Style="{StaticResource Btn.Dim}" Command="{Binding LoadSamplesCommand}" />
                             </WrapPanel>
                         </StackPanel>
@@ -622,7 +623,7 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Txt.Body}" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
                                        LineHeight="15" TextWrapping="Wrap"
-                                       Text="OFFLINE. NO ACCOUNT OR TELEMETRY.&#x0a;STANDARD WINDOWS INPUT. CHECK EACH GAME'S RULES." />
+                                       Text="Works offline. No account, no tracking.&#x0a;Uses standard Windows input. Check each game's rules." />
                         </StackPanel>
                     </Border>
                 </StackPanel>

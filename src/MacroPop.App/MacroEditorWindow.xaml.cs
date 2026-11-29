@@ -46,8 +46,12 @@ public partial class MacroEditorWindow : Window
         vm.StepsDisplayChanged += OnStepsDisplayChanged;
         vm.PropertyChanged += OnVmChanged;
         vm.SelectedMacroDeleted += OnDeleted;
+        // While a macro runs, the editor stops staying on top: otherwise it can cover the spots the macro's
+        // variables look at (they read the screen) and catch the clicks meant for the app behind it.
+        vm.Controller.StateChanged += OnRunStateChanged;
         Closed += (_, _) =>
         {
+            vm.Controller.StateChanged -= OnRunStateChanged;
             vm.StepsDisplayChanged -= OnStepsDisplayChanged;
             vm.PropertyChanged -= OnVmChanged;
             vm.SelectedMacroDeleted -= OnDeleted;
@@ -66,6 +70,7 @@ public partial class MacroEditorWindow : Window
             w.Show();
         }
         if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        w.Topmost = !vm.Controller.AnyRunning;
         w.Activate();
         if (focusName)
             w.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { w.NameBox.Focus(); w.NameBox.SelectAll(); });
@@ -93,6 +98,12 @@ public partial class MacroEditorWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = left;
         Top = Math.Max(screenTop, Math.Min(main.Top, screenBottom - Height));
+    }
+
+    private void OnRunStateChanged()
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(OnRunStateChanged); return; }
+        Topmost = !_vm.Controller.AnyRunning;
     }
 
     /// <summary>Close the editor if it is open (e.g. when the app exits).</summary>
@@ -261,10 +272,10 @@ public partial class MacroEditorWindow : Window
         timer.Start();
     }
 
-    /// <summary>Live "Right now" lines on each open variable, so you can see if it would start.</summary>
+    /// <summary>Live "Right now" lines on each open IF, so you can see if it would start.</summary>
     private void ShowWatchedColor()
     {
-        if (!_vm.VariablesOpen) return;
+        if (!TabIf.IsVisible) return;
         var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
         int Read(int x, int y) { var s = scale.Apply(x, y); return _pixels.GetPixel(s.X, s.Y); }
         (int[]?, int, int) Grab(int x, int y, int w, int h)
@@ -283,13 +294,13 @@ public partial class MacroEditorWindow : Window
     /// Hide the editor, let the user drag a box over the screen, then remember what is inside it.
     /// <paramref name="done"/> gets the box's top-left corner (macro coordinates) and the remembered area.
     /// </summary>
-    private void SelectArea(Action<int, int, AreaSpec> done)
+    private void SelectArea(Action<int, int, AreaSpec> done, Action? cancelled = null)
     {
         var before = WindowState;
         WindowState = WindowState.Minimized;
         AreaSelectWindow.Pick("Drag a box around the area to watch · Esc to cancel", rect =>
         {
-            if (rect is not { } r) { WindowState = before; Activate(); return; }
+            if (rect is not { } r) { WindowState = before; Activate(); cancelled?.Invoke(); return; }
             // Give the selection window a moment to disappear before reading the screen.
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             t.Tick += (_, _) =>
@@ -298,7 +309,7 @@ public partial class MacroEditorWindow : Window
                 var px = _pixels.Capture(r.X, r.Y, r.Width, r.Height);
                 WindowState = before;
                 Activate();
-                if (px is null) { _vm.Controller.Flash("Could not read that area", danger: true); return; }
+                if (px is null) { _vm.Controller.Flash("Could not read that area", danger: true); cancelled?.Invoke(); return; }
                 var scale = MainViewModel.ScreenScaleOf(_vm.SelectedMacro);
                 var pos = scale.Invert(r.X, r.Y);
                 var size = scale.Invert(r.Width, r.Height);
@@ -316,6 +327,19 @@ public partial class MacroEditorWindow : Window
         SelectArea((x, y, area) => c.SetArea(x, y, area));
     }
 
+    /// <summary>"Until a new picture shows" was just picked in a Repeat drop-down: drag a box over that picture.</summary>
+    private void Until_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ViewModels.RuleViewModel r }) return;
+        // Wait for the drop-down to close (and the choice to be stored) before the editor hides.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (r.UntilCheckVm is not { } c || !r.UntilIsNew) return;
+            r.UntilIsNew = false;
+            SelectArea((x, y, area) => c.SetArea(x, y, area), () => r.UntilRuleId = null);
+        }, DispatcherPriority.Background);
+    }
+
     private void AddAreaCheck_Click(object sender, RoutedEventArgs e)
     {
         if (RuleOf(sender) is not { } r) return;
@@ -327,14 +351,21 @@ public partial class MacroEditorWindow : Window
 
     // ------------------------------------------------------------------ variables
 
-    private void VariablesHeader_Click(object sender, MouseButtonEventArgs e) => _vm.VariablesFolded = !_vm.VariablesFolded;
+    /// <summary>The Steps / IF → DO / Settings tabs under the title bar.</summary>
+    private void EditTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (TabSteps is null || TabIf is null || TabSettings is null) return; // still loading
+        TabSteps.Visibility = TabStepsBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        TabIf.Visibility = TabIfBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        TabSettings.Visibility = TabSettingsBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void AddRule_Click(object sender, RoutedEventArgs e)
     {
         var p = System.Windows.Forms.Cursor.Position;
         _vm.AddRule(_pixels.GetPixel(p.X, p.Y));
-        if (_vm.VariablesFolded) _vm.VariablesFolded = false;
-        _vm.Controller.Flash("New variable · pick its spot with ◎ PICK");
+        TabIfBtn.IsChecked = true;
+        _vm.Controller.Flash("New IF · pick its spot with ◎ or an area with ▭");
     }
 
     private static ViewModels.RuleViewModel? RuleOf(object sender) =>
@@ -343,7 +374,7 @@ public partial class MacroEditorWindow : Window
     private void DeleteRule_Click(object sender, RoutedEventArgs e)
     {
         if (RuleOf(sender) is not { } r) return;
-        if (MessageBox.Show(this, $"Delete the variable \"{r.Title}\"?", "Macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (MessageBox.Show(this, $"Delete \"{r.Title}\"?", "Macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             _vm.DeleteRule(r);
     }
 
@@ -361,8 +392,6 @@ public partial class MacroEditorWindow : Window
         menu.IsOpen = true;
     }
 
-    private void FoldAllRules_Click(object sender, RoutedEventArgs e) { foreach (var r in _vm.Rules) r.Collapsed = true; }
-    private void OpenAllRules_Click(object sender, RoutedEventArgs e) { foreach (var r in _vm.Rules) r.Collapsed = false; }
 
     private void PickCheck_Click(object sender, RoutedEventArgs e)
     {
@@ -384,6 +413,23 @@ public partial class MacroEditorWindow : Window
             r.AddCheck(q.X, q.Y, _pixels.GetPixel(p.X, p.Y));
             _vm.Controller.Flash($"Added check: {q.X},{q.Y}");
         });
+    }
+
+    /// <summary>"+ THEN IF": after the card's steps, wait for another spot (picked like a check), then do more steps.</summary>
+    private void AddStage_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleOf(sender) is not { } r) return;
+        AfterThreeSeconds("Hold the mouse over the spot to wait for · 3 s", p =>
+        {
+            var q = ToMacro(p);
+            r.AddStage(q.X, q.Y, _pixels.GetPixel(p.X, p.Y));
+            _vm.Controller.Flash($"THEN IF: {q.X},{q.Y} · switch it to an area with ▭");
+        });
+    }
+
+    private void RemoveStage_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleOf(sender) is { Parent: { } parent } stage) parent.RemoveStage(stage);
     }
 
     private void RemoveCheck_Click(object sender, RoutedEventArgs e)

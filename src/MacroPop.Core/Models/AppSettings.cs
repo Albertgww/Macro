@@ -13,6 +13,8 @@ public sealed class GeneralSettings
 {
     public bool StartWithWindows { get; set; }
     public bool MinimizeToTray { get; set; } = true;
+    /// <summary>The "How to use" tips on the Pop-up page were dismissed.</summary>
+    public bool HideHowTo { get; set; }
     /// <summary>"dark" or "light".</summary>
     public string Theme { get; set; } = "dark";
     /// <summary>

@@ -77,7 +77,7 @@ input like every macro tool. The source code is all in this repository.
 
 - Press **Ctrl+Alt+R** to start recording, do the actions, press **Ctrl+Alt+R** again. The new macro goes into the
   folder of the app that was in front. Or use **{● REC}** on the Macros page (the window minimizes).
-- Options on the **Triggers** page: ignore mouse movement (off by default, so recordings keep mouse moves),
+- Options on the **Hotkeys** page: ignore mouse movement (off by default, so recordings keep mouse moves),
   absolute or relative coordinates.
 - Each macro remembers the screen size it was made on. On a screen of another size, every click, move and pixel
   check is stretched to fit, so shared macros hit the same spots on any resolution. Width and height stretch
@@ -89,23 +89,29 @@ input like every macro tool. The source code is all in this repository.
 - **✎** on a row (or double-click, or Enter) opens the macro in the **editor window**. It has the same size as the
   main window and opens just to its right (to its left when there is no room; centered when opened from the pop-up
   while the main window is hidden). It stays on top of other apps, so you can edit while you look at the app the macro
-  is for. There is one editor; opening another macro switches it. It closes by itself when the macro is deleted.
-- Changes save as you type. **{✓ SAVE}** (or `Ctrl+S`) saves and closes the editor.
-- The editor's bottom bar also has test run, copy (duplicate), export and ✕ delete. Group and tags sit under
-  **GROUP + TAGS**; the step list is on top and the selected step's settings are under it.
+  is for (except while a macro runs, so it never covers what the macro watches). There is one editor; opening another macro switches it. It closes by itself when the macro is deleted.
+- The editor has three tabs: **Steps** (the step list, with the selected step's settings under it), **IF → DO**
+  (see below) and **Settings** (name, icon, folder, hotkey, playback; group and tags under **More**).
+- Changes save as you type. **{✓ DONE}** (or `Ctrl+S`) closes the editor. The bottom bar also has test run,
+  **⋯** (make a copy, export) and ✕ delete. Rarely needed options sit under **More** in each place.
 - **TEXT SIZE** on the General page makes the text bigger; the window keeps its size and the pages scroll.
 - Steps: Key (press/down/up), Text, Mouse Click, Mouse Move, Scroll, Wait, Wait for key, Wait for pixel color.
-  Insert, reorder (▲ ▼), copy and delete steps. Edit delays and coordinates.
-- **Quick add a shortcut:** click the box and press e.g. `Ctrl+Shift+S`; the matching key down/press/up steps are added.
+  Insert, reorder (▲ ▼, shown when a step is selected), copy and delete steps. Edit delays and coordinates.
+- **Add a shortcut:** open it under the step list, click the box and press e.g. `Ctrl+Shift+S`; the matching key
+  down/press/up steps are added.
 - **Pick position:** click and move steps have a button that reads the cursor position after 3 seconds.
 - Keyboard: `Ctrl+N` new macro (opens the editor), `Ctrl+D` duplicate, `Ctrl+F` search, `F5` test run,
   `Enter` edit, `Del` deletes the selected macro or step.
 - Per macro: name, icon (emoji, symbol or image file), folder, mode, group, tags, direct hotkey.
 - Playback: speed multiplier, loop count, loop until stopped, repeat while the hotkey is held.
-- **Variables** watch the screen while the macro runs and do their own steps when their checks are true. A check is
+- **IF → DO**: while the macro runs, each IF watches the screen and does its own steps (DO THIS) when its checks are
+  true. A check is
   either one pixel's color (◎, hold the mouse over it for 3 seconds) or an area (▭ or **+ ADD AREA**: drag a box over
   the screen, like selecting on the desktop). An area check is true when the area looks the same as when it was
   picked; "same when at least N % matches" sets how strict it is. The editor shows live whether each check holds.
+- **Repeat** under each DO THIS: just once, until a picture shows (drag a box), or until another IF's checks hold.
+- **+ THEN IF** adds steps in a row: after DO THIS, wait for the next IF's checks, then do its steps, and so on.
+  "Give up waiting after" skips a THEN IF that never shows; the ones after it still run.
 - **{▶ TEST RUN}** waits 3 seconds, so you can switch to the target window.
 
 ### The pop-up
@@ -181,9 +187,9 @@ The picture is copied to `%AppData%\MacroPop\backgrounds\`; **{REMOVE}** brings 
 
 ### Import / export
 
-Share a macro or a whole folder with **⇪** on its row in the library: **Save as file to send** writes a
-`.macropop.json` file, **Copy as text** copies the same thing to paste in a chat. A folder brings all of its macros.
-The receiver presses **IMPORT** (or drops the file on the window) or copies the text and presses **PASTE**.
+Share a macro or a whole folder with **⋯** on its row in the library: **Share: save as a file** writes a
+`.macropop.json` file, **Share: copy as text** copies the same thing to paste in a chat. A folder brings all of its
+macros. The receiver uses **IMPORT ▾** → **From a file** (or drops the file on the window) or **From copied text**.
 A shared folder arrives as a new folder. Import never overwrites; everything gets new ids.
 See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` first in each step object.
 
@@ -199,7 +205,7 @@ See `samples/sample-profile.macropop.json`. In hand-written JSON, put `"type"` f
 | Edit / delete the hovered pop-up item | `E` / `Del` |
 | Close pop-up | `Esc` |
 
-All of these can be changed on the **Triggers** page. MacroPop warns when you choose a common shortcut
+The pop-up button is set on the **Pop-up** page, the others on the **Hotkeys** page. MacroPop warns when you choose a common shortcut
 (Ctrl+C, Alt+Tab, Win+…).
 
 ## Safety

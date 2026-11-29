@@ -70,7 +70,7 @@ public sealed class AppController : IDisposable
         Engine.RunningChanged += () => _ui.BeginInvoke(() => StateChanged?.Invoke());
         Engine.MacroFailed += (m, ex) => _ui.BeginInvoke(() => Flash($"{m.Name}: {ex.Message}", danger: true));
         Engine.RuleFired += (m, r) => _ui.BeginInvoke(() =>
-            Flash("◉ " + m.Name + ": " + (r.Name.Length > 0 ? r.Name : $"variable at {r.X},{r.Y}")));
+            Flash("◉ " + m.Name + ": " + (r.Name.Length > 0 ? r.Name : $"IF at {r.X},{r.Y}")));
         // Read from playback threads; a snapshot keeps a list edit on the UI thread from breaking a lookup.
         Engine.ResolveMacro = id =>
         {

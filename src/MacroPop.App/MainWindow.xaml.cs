@@ -120,7 +120,7 @@ public partial class MainWindow : Window
         PageTitle.Text = tag + "/(";
         PageMacros.Visibility = tag == "MACROS" ? Visibility.Visible : Visibility.Collapsed;
         PagePopup.Visibility = tag == "POP-UP" ? Visibility.Visible : Visibility.Collapsed;
-        PageTriggers.Visibility = tag == "TRIGGERS" ? Visibility.Visible : Visibility.Collapsed;
+        PageHotkeys.Visibility = tag == "HOTKEYS" ? Visibility.Visible : Visibility.Collapsed;
         PageGeneral.Visibility = tag == "GENERAL" ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -132,17 +132,52 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ macro list: drag-to-reorder
 
-    /// <summary>⇪ on a library row: share it as a file or as text (a folder brings all of its macros).</summary>
-    private void Share_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// ⋯ on a library row. A macro: share (file / text), make a copy, delete.
+    /// A folder: its settings, share it with all its macros, delete it.
+    /// </summary>
+    private void RowMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: var row } btn) return;
-        var file = new MenuItem { Header = "Save as file to send…" };
-        file.Click += (_, _) => _vm.ShareToFile(row);
-        var text = new MenuItem { Header = "Copy as text" };
-        text.Click += (_, _) => _vm.ShareAsText(row);
-        btn.ContextMenu = new ContextMenu { Items = { file, text }, PlacementTarget = btn, Placement = PlacementMode.Bottom };
-        btn.ContextMenu.IsOpen = true;
+        MenuItem Item(string header, Action act)
+        {
+            var mi = new MenuItem { Header = header };
+            mi.Click += (_, _) => act();
+            return mi;
+        }
+        var menu = new ContextMenu { PlacementTarget = btn, Placement = PlacementMode.Bottom };
+        switch (row)
+        {
+            case Macro m:
+                menu.Items.Add(Item("Share: save as a file…", () => _vm.ShareToFile(m)));
+                menu.Items.Add(Item("Share: copy as text", () => _vm.ShareAsText(m)));
+                menu.Items.Add(Item("Make a copy", () => { _vm.SelectedLibraryItem = m; _vm.DuplicateMacroCommand.Execute(null); }));
+                menu.Items.Add(new Separator());
+                menu.Items.Add(Item("Delete…", () => _vm.DeleteMacroCommand.Execute(m)));
+                break;
+            case ViewModels.FolderRow f:
+                menu.Items.Add(Item("Folder settings (name, apps)…", () => _vm.FolderSettingsCommand.Execute(f)));
+                menu.Items.Add(Item("Share folder: save as a file…", () => _vm.ShareToFile(f)));
+                menu.Items.Add(Item("Share folder: copy as text", () => _vm.ShareAsText(f)));
+                menu.Items.Add(new Separator());
+                menu.Items.Add(Item("Delete folder… (its macros stay)", () => _vm.DeleteFolderCommand.Execute(f)));
+                break;
+            default:
+                return;
+        }
+        btn.ContextMenu = menu;
+        menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    /// <summary>A button whose own ContextMenu is its drop-down (IMPORT ▾).</summary>
+    private void OpenMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { ContextMenu: { } menu } b) return;
+        menu.PlacementTarget = b;
+        menu.Placement = PlacementMode.Bottom;
+        menu.DataContext = b.DataContext;
+        menu.IsOpen = true;
     }
 
     /// <summary>Drop shared .json files anywhere on the window to add them.</summary>

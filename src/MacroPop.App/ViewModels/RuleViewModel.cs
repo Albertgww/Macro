@@ -9,16 +9,58 @@ public sealed class RuleViewModel : ObservableObject
     private string _now = "";
     private bool _nowMatch;
 
-    public RuleViewModel(MainViewModel owner, MacroRule rule)
+    public RuleViewModel(MainViewModel owner, MacroRule rule, RuleViewModel? parent = null)
     {
         _owner = owner;
         Rule = rule;
+        Parent = parent;
+        if (string.IsNullOrEmpty(rule.Id)) rule.Id = MacroRule.NewId();
         rule.MoreChecks ??= new();
         Checks.Add(new CheckViewModel(this, rule, null));
         foreach (var c in rule.MoreChecks) Checks.Add(new CheckViewModel(this, rule, c));
+        if (rule.Then is { } then) foreach (var s in then) Stages.Add(new RuleViewModel(owner, s, this));
     }
 
     public MacroRule Rule { get; }
+
+    // ------------------------------------------------------------------ THEN IF stages
+
+    /// <summary>Set for a "THEN IF" stage: the IF card it belongs to.</summary>
+    public RuleViewModel? Parent { get; }
+    public bool IsStage => Parent is not null;
+    public bool IsTop => Parent is null;
+
+    /// <summary>Heading over the checks: "IF:" on the card, "THEN IF:" on a stage.</summary>
+    public string IfLabel => IsStage ? $"THEN IF ({Parent!.Stages.IndexOf(this) + 2}):" : "IF:";
+
+    /// <summary>The "THEN IF" stages, done in order after this card's steps.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<RuleViewModel> Stages { get; } = new();
+
+    /// <summary>Add a "THEN IF" stage watching a spot (with its color now). It waits for it, then does its steps.</summary>
+    public void AddStage(int x, int y, int rgb)
+    {
+        var s = new MacroRule
+        {
+            Name = "", X = x, Y = y, Color = $"#{rgb:X6}", Tolerance = Rule.Tolerance, CheckMs = Rule.CheckMs,
+            Script = "click\nwait 500",
+        };
+        (Rule.Then ??= new()).Add(s);
+        Stages.Add(new RuleViewModel(_owner, s, this));
+        foreach (var st in Stages) st.Raise(nameof(IfLabel));
+        Changed();
+    }
+
+    public void RemoveStage(RuleViewModel stage)
+    {
+        Rule.Then?.Remove(stage.Rule);
+        if (Rule.Then is { Count: 0 }) Rule.Then = null;
+        Stages.Remove(stage);
+        foreach (var st in Stages) st.Raise(nameof(IfLabel));
+        Changed();
+    }
+
+    /// <summary>Stages only: give up waiting after this long (0 = never).</summary>
+    public int GiveUpMs { get => Rule.GiveUpMs; set { Rule.GiveUpMs = Math.Max(0, value); Changed(); } }
 
     /// <summary>What has to be true: the first check plus any added ones.</summary>
     public System.Collections.ObjectModel.ObservableCollection<CheckViewModel> Checks { get; } = new();
@@ -99,6 +141,75 @@ public sealed class RuleViewModel : ObservableObject
     };
 
     public RuleAfter After { get => Rule.After; set { Rule.After = value; Changed(); } }
+
+    /// <summary>An entry of the "Keep doing it until" drop-down; a null id is "just once".</summary>
+    public sealed record UntilChoice(string? Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    /// <summary>The "Repeat" choice that means "until a picture (or pixel) of its own shows".</summary>
+    public const string UntilPicture = "@picture";
+
+    /// <summary>"Just once", "until a new picture shows", then every other IF of this macro.</summary>
+    public IReadOnlyList<UntilChoice> UntilChoices =>
+        new[] { new UntilChoice(null, "Just once"), new UntilChoice(UntilPicture, "Until a picture shows (drag a box)") }
+            .Concat(_owner.Rules.Where(r => r != this && r != Parent).Select(r => new UntilChoice(r.Rule.Id, $"Until \"{r.Title}\" sees its spot")))
+            .ToList();
+
+    /// <summary>
+    /// What stops the repeating: <see cref="UntilPicture"/> (its own check), another IF's id, or null (the steps run once).
+    /// </summary>
+    public string? UntilRuleId
+    {
+        get => Rule.UntilCheck is not null ? UntilPicture : Rule.UntilRuleId;
+        set
+        {
+            var v = string.IsNullOrEmpty(value) ? null : value;
+            if (UntilRuleId == v) return;
+            if (v == UntilPicture)
+            {
+                // A stand-in until the box is dragged: the IF's own first spot.
+                Rule.UntilCheck = new RuleCheck { X = Rule.X, Y = Rule.Y, Mode = Rule.Mode, Color = Rule.Color, Tolerance = Rule.Tolerance };
+                Rule.UntilRuleId = null;
+                UntilIsNew = true;
+            }
+            else
+            {
+                Rule.UntilCheck = null;
+                Rule.UntilRuleId = v;
+            }
+            _untilVm = null;
+            Raise();
+            RaiseUntilCheck();
+            Changed();
+        }
+    }
+
+    private CheckViewModel? _untilVm;
+    /// <summary>The "until this picture shows" check, or null.</summary>
+    public CheckViewModel? UntilCheckVm =>
+        Rule.UntilCheck is { } c ? _untilVm ??= new CheckViewModel(this, Rule, c) : null;
+    public bool HasUntilCheck => Rule.UntilCheck is not null;
+    /// <summary>The until check was just made and its box is not dragged yet.</summary>
+    public bool UntilIsNew { get; set; }
+
+    private void RaiseUntilCheck()
+    {
+        Raise(nameof(UntilCheckVm));
+        Raise(nameof(HasUntilCheck));
+    }
+
+    /// <summary>The list of other IFs changed (added, removed, renamed).</summary>
+    internal void RefreshUntil()
+    {
+        if (Rule.UntilRuleId is { } id && !_owner.Rules.Any(r => r != this && r != Parent && r.Rule.Id == id)) Rule.UntilRuleId = null;
+        Raise(nameof(UntilChoices));
+        Raise(nameof(UntilRuleId));
+        Raise(nameof(Summary));
+        foreach (var s in Stages) s.RefreshUntil();
+    }
+
     public int HoldMs { get => Rule.HoldMs; set { Rule.HoldMs = Math.Max(0, value); Changed(); } }
     public int CooldownMs { get => Rule.CooldownMs; set { Rule.CooldownMs = Math.Max(0, value); Changed(); } }
     public int MaxTimes { get => Rule.MaxTimes; set { Rule.MaxTimes = Math.Max(0, value); Changed(); } }
@@ -131,6 +242,11 @@ public sealed class RuleViewModel : ObservableObject
                            : $"when {Rule.X},{Rule.Y} is {(Rule.Not ? "not " : "")}{Rule.Color}")
                        + (more == 0 ? "" : $" +{more} ({(Rule.MatchAny ? "any" : "all")})");
             var extras = "";
+            if (Rule.UntilCheck is { } uc)
+                extras += uc.IsArea ? " · until picture" : $" · until {uc.X},{uc.Y}";
+            else if (Rule.UntilRule(_owner.Rules.Select(r => r.Rule)) is { } u)
+                extras += $" · until {(u.Name.Length > 0 ? u.Name : "Variable")}";
+            if (Rule.Then is { Count: > 0 } then) extras += $" · +{then.Count} THEN IF";
             if (Rule.HoldMs > 0) extras += $" · hold {Rule.HoldMs}ms";
             if (Rule.CooldownMs > 0) extras += $" · wait {Rule.CooldownMs}ms";
             if (Rule.MaxTimes > 0) extras += $" · max {Rule.MaxTimes}×";
@@ -139,7 +255,7 @@ public sealed class RuleViewModel : ObservableObject
     }
 
     public bool Enabled { get => Rule.Enabled; set { Rule.Enabled = value; Changed(); } }
-    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); } }
+    public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); _owner.RefreshRuleNames(this); } }
 
     /// <summary>How close each color must be; applies to every check.</summary>
     public int Tolerance
@@ -149,6 +265,7 @@ public sealed class RuleViewModel : ObservableObject
         {
             Rule.Tolerance = Math.Clamp(value, 0, 255);
             foreach (var c in Rule.MoreChecks) c.Tolerance = Rule.Tolerance;
+            if (Rule.UntilCheck is { } u) u.Tolerance = Rule.Tolerance;
             Changed();
         }
     }
@@ -272,12 +389,15 @@ public sealed class RuleViewModel : ObservableObject
         Now = "Right now: " + (match ? "WOULD START" : "would not start")
               + (results.Count > 1 ? $" ({results.Count(r => r)} of {results.Count} true)" : "");
         NowMatch = match;
+        UntilCheckVm?.ShowNow(getPixel, capture);
+        foreach (var s in Stages) s.ShowNow(getPixel, capture);
     }
 
     private void Changed()
     {
         Raise(nameof(Title));
         Raise(nameof(Summary));
+        Parent?.Changed();
         _owner.Edited();
     }
 }

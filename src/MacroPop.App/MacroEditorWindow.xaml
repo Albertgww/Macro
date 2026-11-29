@@ -31,6 +31,41 @@
                 <ResourceDictionary Source="SharedStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- tabs under the title bar (same look as the main window's tabs) -->
+            <Style x:Key="EdTab" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FontSize" Value="16.25" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="0,10,0,9">
+                                <ContentPresenter HorizontalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Panel}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Panel}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- shown only while a step is selected -->
+            <Style x:Key="WhenStepSelected" TargetType="WrapPanel">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding SelectedStep}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- ===== step editors, one per step type ===== -->
             <DataTemplate DataType="{x:Type m:KeyStep}">
                 <StackPanel>
@@ -41,8 +76,6 @@
                         <ComboBox Margin="4,0,0,0" ItemsSource="{Binding DataContext.KeyActions, RelativeSource={RelativeSource AncestorType=Window}}"
                                   SelectedItem="{Binding Action}" />
                     </UniformGrid>
-                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                               Text="PRESS = DOWN + UP. COMBO: CTRL DOWN, C, CTRL UP." />
                 </StackPanel>
             </DataTemplate>
 
@@ -76,11 +109,13 @@
                                  Text="{Binding Y, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" />
                         <Border />
                     </DockPanel>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock Style="{StaticResource InlineLabel}" Margin="0,0,8,0" Text="COUNTED FROM" />
+                    <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock Style="{StaticResource InlineLabel}" Margin="0,0,8,0" Text="X / Y COUNTED FROM" />
                         <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
                                   SelectedItem="{Binding Mode}" />
                     </DockPanel>
+                    </Expander>
                 </StackPanel>
             </DataTemplate>
 
@@ -95,23 +130,24 @@
                         <TextBox Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" />
                         <Border />
                     </DockPanel>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock Style="{StaticResource InlineLabel}" Margin="0,0,8,0" Text="COUNTED FROM" />
+                    <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock Style="{StaticResource InlineLabel}" Margin="0,0,8,0" Text="X / Y COUNTED FROM" />
                         <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
                                   SelectedItem="{Binding Mode}" ToolTip="Relative = from where the cursor or window was when the macro started" />
                     </DockPanel>
+                    </Expander>
                 </StackPanel>
             </DataTemplate>
 
             <DataTemplate DataType="{x:Type m:MousePathStep}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Txt.Label}" Text="TIME UNTIL THE NEXT STEP (MS)" />
-                    <TextBox Text="{Binding DurationMs, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                               Text="THE CURSOR FOLLOWS THE SAME PATH, FASTER OR SLOWER TO FIT THIS TIME." />
+                    <TextBox Text="{Binding DurationMs, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="The cursor follows the same path, faster or slower to fit this time." />
                     <TextBlock FontSize="13" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Dim}">
-                        <Run Text="RECORDED:" /> <Run Text="{Binding RecordedMs, Mode=OneWay}" /><Run Text=" MS ·" />
-                        <Run Text="{Binding Points.Count, Mode=OneWay}" /><Run Text=" POINTS" />
+                        <Run Text="Recorded:" /> <Run Text="{Binding RecordedMs, Mode=OneWay}" /><Run Text=" ms ·" />
+                        <Run Text="{Binding Points.Count, Mode=OneWay}" /><Run Text=" points" />
                     </TextBlock>
                 </StackPanel>
             </DataTemplate>
@@ -122,9 +158,8 @@
                     <ComboBox ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
                               DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding MacroId}"
                               SelectionChanged="RunMacroPick_Changed" MaxDropDownHeight="320" />
-                    <CheckBox Content="WAIT UNTIL IT IS DONE" Margin="0,10,0,0" IsChecked="{Binding Wait}" />
-                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap"
-                               Text="NOT WAITING = IT RUNS AT THE SAME TIME AS THE NEXT STEPS. STOPPING THIS MACRO STOPS IT TOO." />
+                    <CheckBox Content="WAIT UNTIL IT IS DONE" Margin="0,10,0,0" IsChecked="{Binding Wait}"
+                              ToolTip="Not waiting = it runs at the same time as the next steps. Stopping this macro stops it too." />
                 </StackPanel>
             </DataTemplate>
 
@@ -140,7 +175,6 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource Txt.Label}" Text="WAIT (MS)" />
                     <TextBox Text="{Binding Ms, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Style="{StaticResource Txt.Label}" Text="SCALED BY PLAYBACK SPEED." />
                 </StackPanel>
             </DataTemplate>
 
@@ -175,14 +209,195 @@
                                  ToolTip="How close the color must be (0 = exact, 255 = any)" />
                         <Border />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap" Text="TIMEOUT (MS, 0 = FOREVER) / POLL EVERY (MS)" />
-                    <UniformGrid Columns="2">
-                        <TextBox Margin="0,0,4,0" Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox Margin="4,0,0,0" Text="{Binding PollMs, UpdateSourceTrigger=PropertyChanged}" />
-                    </UniformGrid>
-                    <TextBlock Style="{StaticResource Txt.Label}" Text="COORDINATES" />
-                    <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
-                              SelectedItem="{Binding Mode}" />
+                    <TextBlock Style="{StaticResource Txt.Label}" TextWrapping="Wrap" Text="GIVE UP AFTER (MS, 0 = WAIT FOREVER)" />
+                    <TextBox Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" />
+                    <Expander Header="More" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="LOOK EVERY (MS)" />
+                            <TextBox Text="{Binding PollMs, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y COUNTED FROM" />
+                            <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      SelectedItem="{Binding Mode}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- ===== IF checks + DO THIS steps: used by an IF card and by each of its THEN IF stages ===== -->
+            <DataTemplate x:Key="IfDoPart" DataType="{x:Type vm:RuleViewModel}">
+                <StackPanel>
+                    <!-- 1. START WHEN: one or more checks -->
+                    <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,3" Text="{Binding IfLabel}" />
+                    <ItemsControl ItemsSource="{Binding Checks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="6,1,0,1" Margin="0,0,0,4">
+                                    <StackPanel>
+                                        <!-- Area check: a box on the screen that must look the same as when it was picked -->
+                                        <DockPanel Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
+                                                    Click="RemoveCheck_Click" ToolTip="Remove this check"
+                                                    Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="▭" FontSize="13" Click="PickArea_Click" Margin="0,0,4,0"
+                                                    ToolTip="Select the area again: drag a box over the screen" />
+                                            <TextBlock DockPanel.Dock="Left" Text="AREA" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="0,0,4,0" />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="Left edge (X)" />
+                                            <TextBlock DockPanel.Dock="Left" Text="," VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.Dim}" Margin="1,0,3,2" />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" ToolTip="Top edge (Y)" />
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding AreaSize}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="6,0,0,0" />
+                                            <ComboBox DockPanel.Dock="Left" Width="74" Margin="8,0,8,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding Not}" />
+                                            <Border DockPanel.Dock="Left" Height="30" MaxWidth="72" BorderThickness="1" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                    BorderBrush="{DynamicResource Brush.BorderHi}" ToolTip="What the area looked like when you picked it">
+                                                <Image Source="{Binding AreaThumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                            </Border>
+                                            <Border />
+                                        </DockPanel>
+                                        <DockPanel Margin="22,2,0,0" Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock DockPanel.Dock="Left" Text="same when at least" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Margin="4,0,0,0" Text="{Binding MatchPercent, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="How much of the area must look the same (1–100). Lower it if small things in the area move or blink." />
+                                            <TextBlock DockPanel.Dock="Left" Text="% matches" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="2,0,0,0" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="◎ pixel" Click="PickCheck_Click"
+                                                    ToolTip="Make this a one-pixel color check instead: hold the mouse over the spot for 3 seconds" />
+                                            <Border />
+                                        </DockPanel>
+
+                                        <!-- Pixel check: one spot must be (or not be) a color -->
+                                        <DockPanel Visibility="{Binding IsPixel, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
+                                                    Click="RemoveCheck_Click" ToolTip="Remove this check"
+                                                    Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="▭" Click="PickArea_Click" Margin="0,0,6,0"
+                                                    ToolTip="Watch an area instead: drag a box over the screen. It starts when the area looks the same again." />
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="◎" FontSize="13" Click="PickCheck_Click" Margin="0,0,4,0"
+                                                    ToolTip="Pick: hold the mouse over the spot while the color is on screen. After 3 seconds the spot and its color are filled in." />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="X" />
+                                            <TextBlock DockPanel.Dock="Left" Text="," VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.Dim}" Margin="1,0,3,2" />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" ToolTip="Y" />
+                                            <ComboBox DockPanel.Dock="Left" Width="74" Margin="8,0,8,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
+                                                      SelectedValuePath="Value" SelectedValue="{Binding Not}" />
+                                            <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="3" BorderThickness="1" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                    BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding Color, Converter={StaticResource ColorBrush}}"
+                                                    ToolTip="The color it looks for" />
+                                            <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" MinWidth="70" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" ToolTip="Color as #RRGGBB" />
+                                            <Border />
+                                        </DockPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="22,1,0,0">
+                                            <Border Width="10" Height="10" CornerRadius="2" BorderThickness="1" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                    BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding NowColor, Converter={StaticResource ColorBrush}}" />
+                                            <TextBlock Text="{Binding Now}" FontSize="13" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding NowMatch}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Content="+ PIXEL" Click="AddCheck_Click" Style="{StaticResource Btn.Dim}"
+                                ToolTip="Another spot that must be true too. Hold the mouse over the spot for 3 seconds." />
+                        <Button DockPanel.Dock="Left" Content="+ AREA" Click="AddAreaCheck_Click" Style="{StaticResource Btn.Dim}" Margin="6,0,0,0"
+                                ToolTip="Watch a part of the screen: drag a box over it. The check is true when that area looks the same as now." />
+                        <ComboBox Margin="8,0,0,0" ItemsSource="{x:Static vm:RuleViewModel.MatchChoices}" DisplayMemberPath="Name"
+                                  SelectedValuePath="Value" SelectedValue="{Binding MatchAny}"
+                                  Visibility="{Binding HasManyChecks, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="Start only when all checks are true, or when any one of them is" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Now}" FontSize="13" Margin="0,4,0,0" FontWeight="SemiBold"
+                               Visibility="{Binding HasManyChecks, Converter={StaticResource BoolToVis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding NowMatch}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- 2. DO THIS -->
+                    <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,3" Text="DO THIS:" ToolTip="One step per line" />
+                    <TextBox Text="{Binding Script, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                             FontSize="13" MinHeight="52" MaxHeight="200" TextWrapping="NoWrap"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             ToolTip="Type here, or add steps with the bar below" />
+                    <TextBlock Text="{Binding ScriptErrors}" Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Content="+ ADD" Margin="6,0,0,0" Click="AddStep_Click"
+                                ToolTip="Add this step at the end. Mouse steps: hold the mouse on the spot for 3 seconds." />
+                        <ComboBox DockPanel.Dock="Right" Width="130" Margin="6,0,0,0" MaxDropDownHeight="320"
+                                  Visibility="{Binding AddNeedsMacro, Converter={StaticResource BoolToVis}}"
+                                  ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding AddMacro}" />
+                        <ComboBox ItemsSource="{x:Static vm:RuleViewModel.StepKinds}" DisplayMemberPath="Name"
+                                  SelectedValuePath="Value" SelectedValue="{Binding AddKind}" MaxDropDownHeight="400" />
+                    </DockPanel>
+                    <!-- do the steps once, or over and over until another IF sees its spot -->
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock DockPanel.Dock="Left" Text="Repeat" Width="54" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                        <ComboBox ItemsSource="{Binding UntilChoices}" DisplayMemberPath="Name"
+                                  SelectedValuePath="Id" SelectedValue="{Binding UntilRuleId}" SelectionChanged="Until_Changed"
+                                  ToolTip="Keep doing these steps over and over until a picture shows (or another IF sees its spot)" />
+                    </DockPanel>
+                    <!-- the picture (or pixel) that stops the repeating -->
+                    <Border DataContext="{Binding UntilCheckVm}" Margin="54,4,0,0" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="6,1,0,1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="▭" FontSize="13" Click="PickArea_Click" Margin="0,0,4,0"
+                                        ToolTip="Drag a box over the picture to wait for" />
+                                <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="◎" FontSize="13" Click="PickCheck_Click" Margin="0,0,6,0"
+                                        ToolTip="Use one pixel instead: hold the mouse over the spot while its color shows, 3 seconds" />
+                                <Border DockPanel.Dock="Left" Height="30" MaxWidth="72" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource Brush.BorderHi}" ToolTip="The picture it waits for"
+                                        Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
+                                    <Image Source="{Binding AreaThumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                </Border>
+                                <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="3" BorderThickness="1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding Color, Converter={StaticResource ColorBrush}}"
+                                        Visibility="{Binding IsPixel, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding X, Mode=OneWay}" /><Run Text="," /><Run Text="{Binding Y, Mode=OneWay}" />
+                                    <Run Text="{Binding AreaSize, Mode=OneWay}" />
+                                </TextBlock>
+                            </DockPanel>
+                            <TextBlock Text="{Binding Now}" FontSize="13" Margin="0,1,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NowMatch}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
@@ -192,6 +407,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="34" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -206,37 +422,307 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                 <Image Source="pack://application:,,,/MacroPop;component/Assets/AppIcon.png" Width="28" Height="28"
                        RenderOptions.BitmapScalingMode="HighQuality" />
-                <theme:PixelText Text="EDIT" PixelSize="2" Margin="10,0,0,0" VerticalAlignment="Center"
+                <theme:PixelText Text="EDIT" PixelSize="2" Margin="10,0,12,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Brush.Text}" />
-                <TextBlock Text="***" FontSize="13" Margin="10,0,10,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Brush.Accent}" />
             </StackPanel>
             <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource Brush.Dim}"
                        Text="{Binding SelectedMacro.Name, Converter={StaticResource Upper}}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <TextBlock Text="ON TOP" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Brush.Accent}"
-                           ToolTip="This window stays above other apps so you can edit while you look at them" />
                 <Button Style="{StaticResource CaptionBtn}" Content="&#xE921;" ToolTip="Minimize" Click="Minimize_Click" />
                 <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" ToolTip="Close (changes are already saved)" Click="Close_Click" />
             </StackPanel>
             <Rectangle Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Brush.Border}" />
         </Grid>
 
-        <!-- ================= editor ================= -->
-        <ScrollViewer x:Name="EditorScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <StackPanel Margin="14,14,10,4">
-                <!-- macro properties (one column) -->
-                <Border Style="{StaticResource Section}" Tag="Fold:MACRO">
+        <!-- ================= tabs: steps / if → do / settings ================= -->
+        <Border Grid.Row="1" Margin="14,10,10,0" Style="{StaticResource Card}" Padding="0">
+            <UniformGrid Rows="1">
+                <RadioButton x:Name="TabStepsBtn" GroupName="EditTab" Style="{StaticResource EdTab}" IsChecked="True" Checked="EditTab_Checked"
+                             Content="≡ STEPS" ToolTip="What the macro does, step by step" />
+                <RadioButton x:Name="TabIfBtn" GroupName="EditTab" Style="{StaticResource EdTab}" Checked="EditTab_Checked"
+                             Content="{Binding VariablesHeader}" ToolTip="IF the screen shows something while the macro runs, DO THIS" />
+                <RadioButton x:Name="TabSettingsBtn" GroupName="EditTab" Style="{StaticResource EdTab}" Checked="EditTab_Checked"
+                             Content="⚙ SETTINGS" ToolTip="Name, icon, folder, hotkey and how it plays" />
+            </UniformGrid>
+        </Border>
+
+        <!-- ================= pages ================= -->
+        <Grid x:Name="EditorScroll" Grid.Row="2">
+            <!-- STEPS: the list on top, the selected step's settings under it -->
+            <ScrollViewer x:Name="TabSteps" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="14,10,10,4">
+                <Border Style="{StaticResource Section}">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <ov:IconView Icon="{Binding SelectedMacro.Icon}" Size="15" Margin="0,0,10,0" />
-                            <TextBlock Style="{StaticResource HeadText}" TextTrimming="CharacterEllipsis" MaxWidth="340"
-                                       Text="{Binding SelectedMacro.Name, Converter={StaticResource Upper}}" />
-                        </StackPanel>
-                        <TextBlock FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
-                                   Text="{Binding SelectedMacroInfo}" />
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Right" Content="● REC" Click="Record_Click" Margin="6,0,0,0"
+                                    Style="{StaticResource Btn.Danger}"
+                                    ToolTip="Record keys and clicks and put them after the selected step. Starts in 3 s (Shift-click: at once). Stop with the record hotkey or the pop-up trigger." />
+                            <Button DockPanel.Dock="Right" Content="+ ADD" Command="{Binding AddStepCommand}" Margin="6,0,0,0"
+                                    ToolTip="Insert this kind of step after the selected one" />
+                            <ComboBox ItemsSource="{Binding StepKinds}" SelectedItem="{Binding NewStepKind}"
+                                      ToolTip="Kind of step to add" />
+                        </DockPanel>
+                        <Border Margin="0,10,0,0" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Background="{DynamicResource Brush.Input}">
+                            <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
+                                     Height="260" PreviewKeyDown="StepList_PreviewKeyDown"
+                                     GotKeyboardFocus="StepList_GotKeyboardFocus" MouseLeftButtonUp="StepList_Clicked" AlternationCount="100000" FontSize="13"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.InputBindings>
+                                    <KeyBinding Key="Delete" Command="{Binding DeleteStepCommand}" />
+                                </ListBox.InputBindings>
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Move up" InputGestureText="Ctrl+Up" Command="{Binding MoveStepUpCommand}" />
+                                        <MenuItem Header="Move down" InputGestureText="Ctrl+Down" Command="{Binding MoveStepDownCommand}" />
+                                        <MenuItem Header="Copy this step" Command="{Binding DuplicateStepCommand}" />
+                                        <MenuItem Header="Record steps after this one" Click="Record_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding DeleteStepCommand}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock Width="28" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center"
+                                                       Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource PlusOne}}" />
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                        Visibility="{Binding HasDelay, Converter={StaticResource BoolToVis}}">
+                                                <TextBox Width="62" Padding="4,1" Margin="0" FontSize="13"
+                                                         Text="{Binding DelayMs, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="Time in ms. Type a new time and press Enter." />
+                                                <TextBlock Text=" ms" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RowText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                        <DockPanel Margin="0,8,0,0">
+                            <Expander DockPanel.Dock="Right" Header="Add a shortcut" Foreground="{DynamicResource Brush.Dim}" FontSize="13"
+                                      ToolTip="Click the box, then press a shortcut such as Ctrl+S. Its key steps are added for you.">
+                                <c:HotkeyBox Width="140" Margin="0,4,0,0" Hotkey="{Binding ShortcutToAdd}" />
+                            </Expander>
+                            <WrapPanel Style="{StaticResource WhenStepSelected}" VerticalAlignment="Top">
+                                <Button Content="▲" Style="{StaticResource Btn.Dim}" Command="{Binding MoveStepUpCommand}" ToolTip="Move up (Ctrl+Up)" />
+                                <Button Content="▼" Style="{StaticResource Btn.Dim}" Command="{Binding MoveStepDownCommand}" ToolTip="Move down (Ctrl+Down)" />
+                                <Button Content="⧉" Style="{StaticResource Btn.Dim}" Command="{Binding DuplicateStepCommand}"
+                                        ToolTip="Copy the selected step" />
+                                <Button Content="✕" Style="{StaticResource Btn.Danger}" Command="{Binding DeleteStepCommand}"
+                                        ToolTip="Delete the selected step (Del)" />
+                            </WrapPanel>
+                        </DockPanel>
+                        <Border x:Name="StepEditor" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="0,2,0,0">
+                            <StackPanel>
+                                <ContentControl Content="{Binding SelectedStep}" Focusable="False" />
+                                <TextBlock FontSize="13" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Dim}" TextWrapping="Wrap"
+                                           Text="Click a step to change it. Right-click for more.">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedStep}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- IF → DO: watch the screen while the macro runs and do steps when it shows something -->
+            <ScrollViewer x:Name="TabIf" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="14,10,10,4">
+                <Border Style="{StaticResource Section}">
+                    <StackPanel>
+                                    <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                               Text="While the macro runs: IF the screen shows something, DO THIS. Add one with + ADD IF."
+                                               Visibility="{Binding NoRules, Converter={StaticResource BoolToVis}}" />
+                                    <ItemsControl ItemsSource="{Binding Rules}" Margin="0,2,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6"
+                                                        Background="{DynamicResource Brush.Input}" Padding="6,4,6,5" Margin="0,5,0,0">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                                                    <Setter Property="Opacity" Value="0.6" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel>
+                                                        <!-- title line: fold, on/off, name, then move / copy / delete -->
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
+                                                                    Click="DeleteRule_Click" ToolTip="Delete this IF (asks first)" />
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="⋯" FontSize="13"
+                                                                    Click="RuleMenu_Click" ToolTip="Move or copy">
+                                                                <Button.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Header="Move up" Click="MoveRuleUp_Click" />
+                                                                        <MenuItem Header="Move down" Click="MoveRuleDown_Click" />
+                                                                        <MenuItem Header="Make a copy" Click="DuplicateRule_Click" />
+                                                                    </ContextMenu>
+                                                                </Button.ContextMenu>
+                                                            </Button>
+                                                            <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding Collapsed}" Width="18" Height="20" Margin="0,0,2,0"
+                                                                          Cursor="Hand" Focusable="False" VerticalAlignment="Center" ToolTip="Fold / unfold">
+                                                                <ToggleButton.Template>
+                                                                    <ControlTemplate TargetType="ToggleButton">
+                                                                        <Border Background="Transparent">
+                                                                            <TextBlock x:Name="Arrow" Text="▾" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                       Foreground="{DynamicResource Brush.Accent}" />
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsChecked" Value="True">
+                                                                                <Setter TargetName="Arrow" Property="Text" Value="▸" />
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </ToggleButton.Template>
+                                                            </ToggleButton>
+                                                            <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="On / off" />
+                                                            <TextBox Style="{StaticResource InlineNum}" HorizontalContentAlignment="Left" BorderBrush="Transparent"
+                                                                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                                     ToolTip="A name, e.g. Level up. Click to rename." />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding Summary}" FontSize="13" Margin="42,1,0,0" Foreground="{DynamicResource Brush.Dim}"
+                                                                   TextTrimming="CharacterEllipsis" Visibility="{Binding Collapsed, Converter={StaticResource BoolToVis}}" />
+
+                                                        <StackPanel Visibility="{Binding Expanded, Converter={StaticResource BoolToVis}}">
+                                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IfDoPart}" Focusable="False" />
+
+                                                            <!-- THEN IF stages: each waits for its own spot, then does its own steps -->
+                                                            <ItemsControl ItemsSource="{Binding Stages}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Margin="0,10,0,0" Padding="0,2,0,0">
+                                                                            <StackPanel>
+                                                                                <Grid>
+                                                                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IfDoPart}" Focusable="False" />
+                                                                                    <Button Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
+                                                                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0"
+                                                                                            Click="RemoveStage_Click" ToolTip="Remove this THEN IF" />
+                                                                                </Grid>
+                                                                                <DockPanel Margin="0,6,0,0">
+                                                                                    <TextBlock Text="Give up waiting after (ms, 0 = never)" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Brush.Dim}" />
+                                                                                    <TextBox Style="{StaticResource InlineNum}" MinWidth="64" HorizontalAlignment="Left"
+                                                                                             Text="{Binding GiveUpMs, UpdateSourceTrigger=PropertyChanged}"
+                                                                                             ToolTip="If its spot does not show up in time, the rest of the THEN IFs are skipped" />
+                                                                                </DockPanel>
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <Button Content="+ THEN IF" Style="{StaticResource Btn.Dim}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AddStage_Click"
+                                                                    ToolTip="After these steps: wait until another spot shows up, then do more steps. Hold the mouse over the spot for 3 seconds." />
+
+                                                            <!-- 3. OPTIONS -->
+                                                            <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,3" Text="OPTIONS" />
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="54" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto" />
+                                                                    <RowDefinition Height="Auto" />
+                                                                </Grid.RowDefinitions>
+                                                                <TextBlock Text="Start" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
+                                                                <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
+                                                                          SelectedValuePath="Value" SelectedValue="{Binding Repeat}" />
+                                                                <TextBlock Grid.Row="1" Text="Then" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="0,4,0,0" />
+                                                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" ItemsSource="{x:Static vm:RuleViewModel.AfterChoices}" DisplayMemberPath="Name"
+                                                                          SelectedValuePath="Value" SelectedValue="{Binding After}"
+                                                                          ToolTip="What the macro does once these steps are done" />
+                                                            </Grid>
+                                                            <Expander Header="More options" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                                                                <StackPanel Margin="0,6,0,0">
+                                                                    <CheckBox Content="Pause the macro while doing this" IsChecked="{Binding PauseMacro}"
+                                                                              ToolTip="Off: the steps run at the same time as the macro" />
+                                                                    <CheckBox Content="Put the mouse back where it was" Margin="0,6,0,0" IsChecked="{Binding ReturnCursor}" />
+                                                                    <!-- number options: label on the left, a small box on the right -->
+                                                                    <Grid Margin="0,6,0,0">
+                                                                        <Grid.Resources>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                                                <Setter Property="Margin" Value="0,4,8,0" />
+                                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
+                                                                            </Style>
+                                                                            <Style TargetType="TextBox" BasedOn="{StaticResource InlineNum}">
+                                                                                <Setter Property="Margin" Value="0,4,0,0" />
+                                                                                <Setter Property="MinWidth" Value="64" />
+                                                                            </Style>
+                                                                        </Grid.Resources>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <Grid.RowDefinitions>
+                                                                            <RowDefinition Height="Auto" />
+                                                                            <RowDefinition Height="Auto" />
+                                                                            <RowDefinition Height="Auto" />
+                                                                            <RowDefinition Height="Auto" />
+                                                                            <RowDefinition Height="Auto" />
+                                                                            <RowDefinition Height="Auto" />
+                                                                        </Grid.RowDefinitions>
+                                                                        <TextBlock Text="Must stay true for (ms)" ToolTip="Skips quick flickers. 0 = at once" />
+                                                                        <TextBox Grid.Column="1" Text="{Binding HoldMs, UpdateSourceTrigger=PropertyChanged}" />
+                                                                        <TextBlock Grid.Row="1" Text="Wait before it can start again (ms)" ToolTip="0 = no wait" />
+                                                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" />
+                                                                        <TextBlock Grid.Row="2" Text="Most times per run (0 = no limit)" />
+                                                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MaxTimes, UpdateSourceTrigger=PropertyChanged}" />
+                                                                        <TextBlock Grid.Row="3" Text="Ignore the screen after start (ms)" ToolTip="Also after it starts again from the top" />
+                                                                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding StartDelayMs, UpdateSourceTrigger=PropertyChanged}" />
+                                                                        <TextBlock Grid.Row="4" Text="Color closeness (0 exact, 255 any)" />
+                                                                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" />
+                                                                        <TextBlock Grid.Row="5" Text="Look at the screen every (ms)" />
+                                                                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding CheckMs, UpdateSourceTrigger=PropertyChanged}" />
+                                                                    </Grid>
+                                                                    <DockPanel Margin="0,8,0,0">
+                                                                        <TextBlock DockPanel.Dock="Left" Text="X / Y counted from" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Brush.Dim}" />
+                                                                        <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                  SelectedItem="{Binding Mode}" />
+                                                                    </DockPanel>
+                                                                </StackPanel>
+                                                            </Expander>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="+ ADD IF" Click="AddRule_Click"
+                                                ToolTip="New IF watching the spot under the mouse right now. Switch it to an area with ▭." />
+                                    </WrapPanel>
+                                    <TextBlock FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Dim}"
+                                               Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}"
+                                               Text="Tip: games need windowed or borderless mode so the spots stay visible." />
+                    </StackPanel>
+                </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- SETTINGS: the macro itself and how it plays -->
+            <ScrollViewer x:Name="TabSettings" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+                <StackPanel Margin="14,10,10,4">
+                <Border Style="{StaticResource Section}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ov:IconView DockPanel.Dock="Left" Icon="{Binding SelectedMacro.Icon}" Size="15" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <TextBlock FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}"
+                                       Text="{Binding SelectedMacroInfo}" />
+                        </DockPanel>
                         <TextBlock Style="{StaticResource Txt.Label}" Text="NAME" />
                         <TextBox x:Name="NameBox" Text="{Binding SelectedMacro.Name, UpdateSourceTrigger=PropertyChanged}" />
                         <Grid>
@@ -285,7 +771,7 @@
                         <TextBlock Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Text="{Binding Warning, ElementName=MacroHotkey}"
                                    Visibility="{Binding Warning, ElementName=MacroHotkey, Converter={StaticResource TextToVis}}" />
-                        <Expander Header="GROUP + TAGS" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
+                        <Expander Header="More: group + tags" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Txt.Label}" Text="GROUP" />
                                 <TextBox Text="{Binding SelectedMacro.Group, UpdateSourceTrigger=PropertyChanged}" />
@@ -295,93 +781,8 @@
                         </Expander>
                     </StackPanel>
                 </Border>
-
-                <!-- steps: list on top, the selected step's settings under it -->
-                <Border Style="{StaticResource Section}" Tag="Fold">
+                <Border Style="{StaticResource Section}">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource HeadIcon}" Text="≡" />
-                            <TextBlock Style="{StaticResource HeadText}" Text="STEPS" />
-                        </StackPanel>
-                        <DockPanel Margin="0,10,0,0">
-                            <Button DockPanel.Dock="Right" Content="● REC" Click="Record_Click" Margin="6,0,0,0"
-                                    Style="{StaticResource Btn.Danger}"
-                                    ToolTip="Record keys and clicks and put them after the selected step. Starts in 3 s (Shift-click: at once). Stop with the record hotkey or the pop-up trigger." />
-                            <Button DockPanel.Dock="Right" Content="+ ADD" Command="{Binding AddStepCommand}" Margin="6,0,0,0"
-                                    ToolTip="Insert this kind of step after the selected one" />
-                            <ComboBox ItemsSource="{Binding StepKinds}" SelectedItem="{Binding NewStepKind}"
-                                      ToolTip="Kind of step to add" />
-                        </DockPanel>
-                        <Border Margin="0,10,0,0" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Background="{DynamicResource Brush.Input}">
-                            <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                                     Height="260" PreviewKeyDown="StepList_PreviewKeyDown"
-                                     GotKeyboardFocus="StepList_GotKeyboardFocus" MouseLeftButtonUp="StepList_Clicked" AlternationCount="100000" FontSize="13"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListBox.InputBindings>
-                                    <KeyBinding Key="Delete" Command="{Binding DeleteStepCommand}" />
-                                </ListBox.InputBindings>
-                                <ListBox.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="Move up" InputGestureText="Ctrl+Up" Command="{Binding MoveStepUpCommand}" />
-                                        <MenuItem Header="Move down" InputGestureText="Ctrl+Down" Command="{Binding MoveStepDownCommand}" />
-                                        <MenuItem Header="Copy this step" Command="{Binding DuplicateStepCommand}" />
-                                        <MenuItem Header="Record steps after this one" Click="Record_Click" />
-                                        <Separator />
-                                        <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding DeleteStepCommand}" />
-                                    </ContextMenu>
-                                </ListBox.ContextMenu>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel>
-                                            <TextBlock Width="28" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center"
-                                                       Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource PlusOne}}" />
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                                                        Visibility="{Binding HasDelay, Converter={StaticResource BoolToVis}}">
-                                                <TextBox Width="62" Padding="4,1" Margin="0" FontSize="13"
-                                                         Text="{Binding DelayMs, UpdateSourceTrigger=LostFocus}"
-                                                         ToolTip="Time in ms. Type a new time and press Enter." />
-                                                <TextBlock Text=" ms" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding RowText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Border>
-                        <DockPanel Margin="0,8,0,0">
-                            <c:HotkeyBox DockPanel.Dock="Right" Width="118" Hotkey="{Binding ShortcutToAdd}"
-                                         ToolTip="Quick add: click here, then press a shortcut such as Ctrl+S. The key steps are added for you." />
-                            <TextBlock DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource Brush.Dim}" VerticalAlignment="Center"
-                                       Margin="0,0,6,0" Text="ADD KEYS:" />
-                            <WrapPanel>
-                                <Button Content="▲" Style="{StaticResource Btn.Dim}" Command="{Binding MoveStepUpCommand}" ToolTip="Move up (Ctrl+Up)" />
-                                <Button Content="▼" Style="{StaticResource Btn.Dim}" Command="{Binding MoveStepDownCommand}" ToolTip="Move down (Ctrl+Down)" />
-                                <Button Content="⧉" Style="{StaticResource Btn.Dim}" Command="{Binding DuplicateStepCommand}"
-                                        ToolTip="Copy the selected step" />
-                                <Button Content="✕" Style="{StaticResource Btn.Danger}" Command="{Binding DeleteStepCommand}"
-                                        ToolTip="Delete the selected step (Del)" />
-                            </WrapPanel>
-                        </DockPanel>
-                        <Border x:Name="StepEditor" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="0,2,0,0">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SubHeadText}" Margin="0,6,0,0" Text="SELECTED STEP" />
-                                <ContentControl Content="{Binding SelectedStep}" Focusable="False" />
-                                <TextBlock FontSize="13" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Dim}" TextWrapping="Wrap"
-                                           Text="CLICK A STEP TO EDIT IT. TIMES CAN BE CHANGED RIGHT IN THE LIST. RIGHT-CLICK A STEP FOR MORE, CTRL+UP / DOWN MOVES IT.">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedStep}" Value="{x:Null}">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <!-- playback: how the steps run -->
                         <Border Style="{StaticResource SubHeadBar}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource HeadIcon}" Text="↻" />
@@ -408,278 +809,28 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
-                        <!-- variables: WHEN spots show colors, DO these steps. They live in the Steps box and fold shut. -->
-                        <Border>
-                            <StackPanel>
-                                <Border Style="{StaticResource SubHeadBar}" Cursor="Hand" MouseLeftButtonUp="VariablesHeader_Click" ToolTip="Open / close the variables">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" FontSize="19.5" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Accent}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="▾" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding VariablesFolded}" Value="True">
-                                                        <Setter Property="Text" Value="▸" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Style="{StaticResource HeadIcon}" Text="◉" />
-                                    <TextBlock Style="{StaticResource SubHeadText}" Text="{Binding VariablesHeader}" />
-                                </DockPanel>
-                                </Border>
-                                <StackPanel Visibility="{Binding VariablesOpen, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock FontSize="13" Foreground="{DynamicResource Brush.Dim}" TextWrapping="Wrap"
-                                               Text="Watch spots on the screen while the macro runs. When they show their colors, do these steps." />
-                                    <ItemsControl ItemsSource="{Binding Rules}" Margin="0,2,0,0">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6"
-                                                        Background="{DynamicResource Brush.Input}" Padding="6,4,6,5" Margin="0,5,0,0">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Enabled}" Value="False">
-                                                                    <Setter Property="Opacity" Value="0.6" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <StackPanel>
-                                                        <!-- title line: fold, on/off, name, then move / copy / delete -->
-                                                        <DockPanel>
-                                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
-                                                                    Click="DeleteRule_Click" ToolTip="Delete this variable (asks first)" />
-                                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="⋯" FontSize="13"
-                                                                    Click="RuleMenu_Click" ToolTip="Move or copy">
-                                                                <Button.ContextMenu>
-                                                                    <ContextMenu>
-                                                                        <MenuItem Header="Move up" Click="MoveRuleUp_Click" />
-                                                                        <MenuItem Header="Move down" Click="MoveRuleDown_Click" />
-                                                                        <MenuItem Header="Make a copy" Click="DuplicateRule_Click" />
-                                                                    </ContextMenu>
-                                                                </Button.ContextMenu>
-                                                            </Button>
-                                                            <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding Collapsed}" Width="18" Height="20" Margin="0,0,2,0"
-                                                                          Cursor="Hand" Focusable="False" VerticalAlignment="Center" ToolTip="Fold / unfold this variable">
-                                                                <ToggleButton.Template>
-                                                                    <ControlTemplate TargetType="ToggleButton">
-                                                                        <Border Background="Transparent">
-                                                                            <TextBlock x:Name="Arrow" Text="▾" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                                       Foreground="{DynamicResource Brush.Accent}" />
-                                                                        </Border>
-                                                                        <ControlTemplate.Triggers>
-                                                                            <Trigger Property="IsChecked" Value="True">
-                                                                                <Setter TargetName="Arrow" Property="Text" Value="▸" />
-                                                                            </Trigger>
-                                                                        </ControlTemplate.Triggers>
-                                                                    </ControlTemplate>
-                                                                </ToggleButton.Template>
-                                                            </ToggleButton>
-                                                            <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Variable on / off" />
-                                                            <TextBox Style="{StaticResource InlineNum}" HorizontalContentAlignment="Left" BorderBrush="Transparent"
-                                                                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
-                                                                     ToolTip="A name for this variable, e.g. Level up. Click to rename." />
-                                                        </DockPanel>
-                                                        <TextBlock Text="{Binding Summary}" FontSize="13" Margin="42,1,0,0" Foreground="{DynamicResource Brush.Dim}"
-                                                                   TextTrimming="CharacterEllipsis" Visibility="{Binding Collapsed, Converter={StaticResource BoolToVis}}" />
-
-                                                        <StackPanel Visibility="{Binding Expanded, Converter={StaticResource BoolToVis}}">
-                                                            <!-- 1. START WHEN: one or more checks -->
-                                                            <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,6,0,3" Text="1. START WHEN" />
-                                                            <ItemsControl ItemsSource="{Binding Checks}">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource Brush.Border}" Padding="6,1,0,1" Margin="0,0,0,4">
-                                                                            <StackPanel>
-                                                                                <!-- Area check: a box on the screen that must look the same as when it was picked -->
-                                                                                <DockPanel Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
-                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
-                                                                                            Click="RemoveCheck_Click" ToolTip="Remove this check"
-                                                                                            Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
-                                                                                    <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="▭" FontSize="13" Click="PickArea_Click" Margin="0,0,4,0"
-                                                                                            ToolTip="Select the area again: drag a box over the screen" />
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="AREA" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="0,0,4,0" />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="Left edge (X)" />
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="," VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.Dim}" Margin="1,0,3,2" />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" ToolTip="Top edge (Y)" />
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding AreaSize}" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="6,0,0,0" />
-                                                                                    <ComboBox DockPanel.Dock="Left" Width="74" Margin="8,0,8,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
-                                                                                              SelectedValuePath="Value" SelectedValue="{Binding Not}" />
-                                                                                    <Border DockPanel.Dock="Left" Height="30" MaxWidth="72" BorderThickness="1" Margin="0,0,4,0" VerticalAlignment="Center"
-                                                                                            BorderBrush="{DynamicResource Brush.BorderHi}" ToolTip="What the area looked like when you picked it">
-                                                                                        <Image Source="{Binding AreaThumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                                                                                    </Border>
-                                                                                    <Border />
-                                                                                </DockPanel>
-                                                                                <DockPanel Margin="22,2,0,0" Visibility="{Binding IsArea, Converter={StaticResource BoolToVis}}">
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="same when at least" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Margin="4,0,0,0" Text="{Binding MatchPercent, UpdateSourceTrigger=PropertyChanged}"
-                                                                                             ToolTip="How much of the area must look the same (1–100). Lower it if small things in the area move or blink." />
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="% matches" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" Margin="2,0,0,0" />
-                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="◎ pixel" Click="PickCheck_Click"
-                                                                                            ToolTip="Make this a one-pixel color check instead: hold the mouse over the spot for 3 seconds" />
-                                                                                    <Border />
-                                                                                </DockPanel>
-
-                                                                                <!-- Pixel check: one spot must be (or not be) a color -->
-                                                                                <DockPanel Visibility="{Binding IsPixel, Converter={StaticResource BoolToVis}}">
-                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Foreground="{DynamicResource Brush.Danger}" Content="✕"
-                                                                                            Click="RemoveCheck_Click" ToolTip="Remove this check"
-                                                                                            Visibility="{Binding DataContext.HasManyChecks, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}" />
-                                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkBtn}" Content="▭" Click="PickArea_Click" Margin="0,0,6,0"
-                                                                                            ToolTip="Watch an area instead: drag a box over the screen. It starts when the area looks the same again." />
-                                                                                    <Button DockPanel.Dock="Left" Style="{StaticResource LinkBtn}" Content="◎" FontSize="13" Click="PickCheck_Click" Margin="0,0,4,0"
-                                                                                            ToolTip="Pick: hold the mouse over the spot while the color is on screen. After 3 seconds the spot and its color are filled in." />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" ToolTip="X" />
-                                                                                    <TextBlock DockPanel.Dock="Left" Text="," VerticalAlignment="Bottom" Foreground="{DynamicResource Brush.Dim}" Margin="1,0,3,2" />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" ToolTip="Y" />
-                                                                                    <ComboBox DockPanel.Dock="Left" Width="74" Margin="8,0,8,0" ItemsSource="{x:Static vm:RuleViewModel.IsChoices}" DisplayMemberPath="Name"
-                                                                                              SelectedValuePath="Value" SelectedValue="{Binding Not}" />
-                                                                                    <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="3" BorderThickness="1" Margin="0,0,4,0" VerticalAlignment="Center"
-                                                                                            BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding Color, Converter={StaticResource ColorBrush}}"
-                                                                                            ToolTip="The color it looks for" />
-                                                                                    <TextBox DockPanel.Dock="Left" Style="{StaticResource InlineNum}" MinWidth="70" Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" ToolTip="Color as #RRGGBB" />
-                                                                                    <Border />
-                                                                                </DockPanel>
-                                                                                <StackPanel Orientation="Horizontal" Margin="22,1,0,0">
-                                                                                    <Border Width="10" Height="10" CornerRadius="2" BorderThickness="1" Margin="0,0,5,0" VerticalAlignment="Center"
-                                                                                            BorderBrush="{DynamicResource Brush.BorderHi}" Background="{Binding NowColor, Converter={StaticResource ColorBrush}}" />
-                                                                                    <TextBlock Text="{Binding Now}" FontSize="13" VerticalAlignment="Center">
-                                                                                        <TextBlock.Style>
-                                                                                            <Style TargetType="TextBlock">
-                                                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
-                                                                                                <Style.Triggers>
-                                                                                                    <DataTrigger Binding="{Binding NowMatch}" Value="True">
-                                                                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                                                                                                    </DataTrigger>
-                                                                                                </Style.Triggers>
-                                                                                            </Style>
-                                                                                        </TextBlock.Style>
-                                                                                    </TextBlock>
-                                                                                </StackPanel>
-                                                                            </StackPanel>
-                                                                        </Border>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                            <DockPanel>
-                                                                <Button DockPanel.Dock="Left" Content="+ ADD CHECK" Click="AddCheck_Click" Style="{StaticResource Btn.Dim}"
-                                                                        ToolTip="Something else that must be true too. Hold the mouse over the spot for 3 seconds." />
-                                                                <Button DockPanel.Dock="Left" Content="+ ADD AREA" Click="AddAreaCheck_Click" Style="{StaticResource Btn.Dim}" Margin="6,0,0,0"
-                                                                        ToolTip="Watch a part of the screen: drag a box over it. The check is true when that area looks the same as now." />
-                                                                <ComboBox Margin="8,0,0,0" ItemsSource="{x:Static vm:RuleViewModel.MatchChoices}" DisplayMemberPath="Name"
-                                                                          SelectedValuePath="Value" SelectedValue="{Binding MatchAny}"
-                                                                          Visibility="{Binding HasManyChecks, Converter={StaticResource BoolToVis}}"
-                                                                          ToolTip="Start only when all checks are true, or when any one of them is" />
-                                                            </DockPanel>
-                                                            <TextBlock Text="{Binding Now}" FontSize="13" Margin="0,4,0,0" FontWeight="SemiBold">
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Dim}" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding NowMatch}" Value="True">
-                                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
-
-                                                            <!-- 2. DO THIS -->
-                                                            <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,3" Text="2. DO THIS (ONE STEP PER LINE)" />
-                                                            <TextBox Text="{Binding Script, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
-                                                                     FontSize="13" MinHeight="52" MaxHeight="200" TextWrapping="NoWrap"
-                                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                                                     ToolTip="Type here, or add steps with the bar below" />
-                                                            <TextBlock Text="{Binding ScriptErrors}" Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                                       Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
-                                                            <DockPanel Margin="0,6,0,0">
-                                                                <Button DockPanel.Dock="Right" Content="+ ADD" Margin="6,0,0,0" Click="AddStep_Click"
-                                                                        ToolTip="Add this step at the end. Mouse steps: hold the mouse on the spot for 3 seconds." />
-                                                                <ComboBox DockPanel.Dock="Right" Width="130" Margin="6,0,0,0" MaxDropDownHeight="320"
-                                                                          Visibility="{Binding AddNeedsMacro, Converter={StaticResource BoolToVis}}"
-                                                                          ItemsSource="{Binding DataContext.OtherMacros, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                          DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding AddMacro}" />
-                                                                <ComboBox ItemsSource="{x:Static vm:RuleViewModel.StepKinds}" DisplayMemberPath="Name"
-                                                                          SelectedValuePath="Value" SelectedValue="{Binding AddKind}" MaxDropDownHeight="400" />
-                                                            </DockPanel>
-
-                                                            <!-- 3. OPTIONS -->
-                                                            <TextBlock Style="{StaticResource Txt.Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,8,0,3" Text="3. OPTIONS" />
-                                                            <DockPanel>
-                                                                <TextBlock DockPanel.Dock="Left" Text="Do it" Width="46" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
-                                                                <ComboBox ItemsSource="{x:Static vm:RuleViewModel.RepeatChoices}" DisplayMemberPath="Name"
-                                                                          SelectedValuePath="Value" SelectedValue="{Binding Repeat}" />
-                                                            </DockPanel>
-                                                            <DockPanel Margin="0,4,0,0">
-                                                                <TextBlock DockPanel.Dock="Left" Text="Then" Width="46" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Dim}" />
-                                                                <ComboBox ItemsSource="{x:Static vm:RuleViewModel.AfterChoices}" DisplayMemberPath="Name"
-                                                                          SelectedValuePath="Value" SelectedValue="{Binding After}"
-                                                                          ToolTip="What the macro does once these steps are done" />
-                                                            </DockPanel>
-                                                            <Expander Header="More options" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Dim}" FontSize="13">
-                                                                <StackPanel Margin="0,6,0,0">
-                                                                    <CheckBox Content="Pause the macro while doing this" IsChecked="{Binding PauseMacro}"
-                                                                              ToolTip="Off: the steps run at the same time as the macro" />
-                                                                    <CheckBox Content="Put the mouse back where it was" Margin="0,6,0,0" IsChecked="{Binding ReturnCursor}" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="ONLY IF IT STAYS TRUE THIS LONG (MS, 0 = AT ONCE)" />
-                                                                    <TextBox Text="{Binding HoldMs, UpdateSourceTrigger=PropertyChanged}"
-                                                                             ToolTip="Skips quick flickers: the checks must stay true this long" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="WAIT BEFORE IT CAN START AGAIN (MS, 0 = NO WAIT)" />
-                                                                    <TextBox Text="{Binding CooldownMs, UpdateSourceTrigger=PropertyChanged}" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="MOST TIMES PER RUN (0 = NO LIMIT)" />
-                                                                    <TextBox Text="{Binding MaxTimes, UpdateSourceTrigger=PropertyChanged}" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="IGNORE THE SCREEN AFTER THE MACRO STARTS (MS)" />
-                                                                    <TextBox Text="{Binding StartDelayMs, UpdateSourceTrigger=PropertyChanged}"
-                                                                             ToolTip="Also after it starts again from the top" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="HOW CLOSE THE COLORS MUST BE (0 = EXACT, 255 = ANY)" />
-                                                                    <TextBox Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="LOOK AT THE SCREEN EVERY (MS)" />
-                                                                    <TextBox Text="{Binding CheckMs, UpdateSourceTrigger=PropertyChanged}" />
-                                                                    <TextBlock Style="{StaticResource Txt.Label}" Text="X / Y ARE COUNTED FROM" />
-                                                                    <ComboBox ItemsSource="{Binding DataContext.CoordinateModes, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                              SelectedItem="{Binding Mode}" />
-                                                                </StackPanel>
-                                                            </Expander>
-                                                        </StackPanel>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <WrapPanel Margin="0,10,0,0">
-                                        <Button Content="+ ADD VARIABLE" Click="AddRule_Click"
-                                                ToolTip="New variable watching the spot under the mouse right now" />
-                                        <Button Content="FOLD ALL" Style="{StaticResource Btn.Dim}" Click="FoldAllRules_Click"
-                                                Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}" ToolTip="Fold every variable to one line" />
-                                        <Button Content="OPEN ALL" Style="{StaticResource Btn.Dim}" Click="OpenAllRules_Click"
-                                                Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}" ToolTip="Open every variable" />
-                                    </WrapPanel>
-                                    <TextBlock Style="{StaticResource Txt.Warn}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
-                                               Visibility="{Binding HasRules, Converter={StaticResource BoolToVis}}"
-                                               Text="KEEP THE SPOTS VISIBLE: USE WINDOWED OR BORDERLESS, NOT EXCLUSIVE FULL SCREEN." />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
         <!-- ================= action bar ================= -->
-        <Border Grid.Row="2" Background="{DynamicResource Brush.Bg}" BorderThickness="0,1,0,0"
+        <Border Grid.Row="3" Background="{DynamicResource Brush.Bg}" BorderThickness="0,1,0,0"
                 BorderBrush="{DynamicResource Brush.Border}" Padding="12,8">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✓ SAVE" Click="Save_Click" Margin="6,0,0,0"
-                        ToolTip="Save and close the editor (Ctrl+S). Changes are also saved as you type." />
+                <Button DockPanel.Dock="Right" Content="✓ DONE" Click="Save_Click" Margin="6,0,0,0"
+                        ToolTip="Close the editor (Ctrl+S). Everything is saved as you type." />
                 <WrapPanel VerticalAlignment="Center">
                     <Button Content="▶ TEST" Command="{Binding TestRunCommand}" ToolTip="Test run: starts after 3 seconds so you can switch windows (F5)" />
-                    <Button Content="COPY" Style="{StaticResource Btn.Dim}" Command="{Binding DuplicateMacroCommand}"
-                            ToolTip="Make a copy of this macro and edit the copy (Ctrl+D)" />
-                    <Button Content="EXPORT" Style="{StaticResource Btn.Dim}" Command="{Binding ExportMacroCommand}"
-                            ToolTip="Save this macro to a .macropop.json file to back it up or share it" />
+                    <Button Content="⋯" Style="{StaticResource Btn.Dim}" Click="RuleMenu_Click" ToolTip="Copy or export this macro">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Make a copy" InputGestureText="Ctrl+D" Command="{Binding DuplicateMacroCommand}" />
+                                <MenuItem Header="Export to a file…" Command="{Binding ExportMacroCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                     <Button Content="✕" Style="{StaticResource Btn.Danger}" Click="Delete_Click"
                             ToolTip="Delete this macro (asks first)" />
                 </WrapPanel>

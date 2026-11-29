@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -422,6 +422,7 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<RuleViewModel> Rules { get; } = new();
 
     public bool HasRules => Rules.Count > 0;
+    public bool NoRules => Rules.Count == 0;
 
     /// <summary>The variables part of the Steps box is folded shut (remembered).</summary>
     public bool VariablesFolded
@@ -432,18 +433,33 @@ public sealed class MainViewModel : ObservableObject
     public bool VariablesOpen => !VariablesFolded;
 
     /// <summary>Header of the variables part, with how many there are.</summary>
-    public string VariablesHeader => Rules.Count == 0 ? "VARIABLES" : $"VARIABLES ({Rules.Count})";
+    public string VariablesHeader => Rules.Count == 0 ? "◉ IF → DO" : $"◉ IF → DO ({Rules.Count})";
 
     private void RulesChanged()
     {
         Raise(nameof(HasRules));
+        Raise(nameof(NoRules));
         Raise(nameof(VariablesHeader));
+        foreach (var r in Rules) r.RefreshUntil();
+    }
+
+    /// <summary>A rule was renamed: the other rules' "until" lists show its name.</summary>
+    internal void RefreshRuleNames(RuleViewModel renamed)
+    {
+        foreach (var r in Rules) if (r != renamed || r.Stages.Count > 0) r.RefreshUntil();
     }
 
     private void LoadRules()
     {
         Rules.Clear();
-        if (SelectedMacro is { } m) foreach (var r in m.Rules) Rules.Add(new RuleViewModel(this, r));
+        if (SelectedMacro is { } m)
+        {
+            // Ids must be unique inside a macro, so "until" points at one rule (older files have none).
+            var seen = new HashSet<string>();
+            foreach (var r in m.Rules)
+                if (string.IsNullOrEmpty(r.Id) || !seen.Add(r.Id)) { r.Id = MacroRule.NewId(); seen.Add(r.Id); }
+            foreach (var r in m.Rules) Rules.Add(new RuleViewModel(this, r));
+        }
         RulesChanged();
         Raise(nameof(OtherMacros));
     }
@@ -455,10 +471,10 @@ public sealed class MainViewModel : ObservableObject
         var cur = System.Windows.Forms.Cursor.Position;
         var p = ScreenScaleOf(m).Invert(cur.X, cur.Y);
         int n = 1;
-        while (m.Rules.Any(r => r.Name == $"Variable {n}")) n++;
+        while (m.Rules.Any(r => r.Name == $"If {n}")) n++;
         var rule = new MacroRule
         {
-            Name = $"Variable {n}",
+            Name = $"If {n}",
             X = p.X, Y = p.Y,
             Color = $"#{rgb:X6}",
             Script = "click\nwait 500",
@@ -476,6 +492,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (SelectedMacro is not { } m) return;
         var copy = rule.Rule.Clone();
+        copy.Id = MacroRule.NewId();
         copy.Name = (copy.Name.Length > 0 ? copy.Name : "Variable") + " copy";
         copy.Collapsed = false;
         int i = m.Rules.IndexOf(rule.Rule) + 1;
@@ -900,6 +917,15 @@ public sealed class MainViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ general settings with side effects
+
+    /// <summary>The "How to use" tips on the Pop-up page ("Got it" hides them, General can show them again).</summary>
+    public bool ShowHowTo
+    {
+        get => !Settings.General.HideHowTo;
+        set { Settings.General.HideHowTo = !value; Raise(); Edited(); }
+    }
+
+    public ICommand HideHowToCommand => new RelayCommand(() => ShowHowTo = false);
 
     public bool StartWithWindows
     {

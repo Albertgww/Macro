@@ -237,7 +237,10 @@ public sealed class PlaybackEngine
     }
 
     /// <summary>Whether the rule's checks hold right now (all of them, or any one).</summary>
-    private bool Holds(MacroRule rule, StepContext ctx) => rule.Evaluate(c =>
+    private bool Holds(MacroRule rule, StepContext ctx) => rule.Evaluate(c => HoldsCheck(c, ctx));
+
+    /// <summary>Whether one check (pixel or area) holds right now.</summary>
+    private bool HoldsCheck(RuleCheck c, StepContext ctx)
     {
         var (x, y) = ctx.Resolve(c.X, c.Y, c.Mode);
         if (c.Area is { } a)
@@ -246,7 +249,52 @@ public sealed class PlaybackEngine
             return _sink.Capture(x, y, w, h) is { } px && c.MatchesArea(px, w, h);
         }
         return c.Matches(_sink.GetPixel(x, y));
-    });
+    }
+
+    /// <summary>
+    /// What stops a rule's (or stage's) repeating: its own "until" check (a picture or pixel), or another rule's
+    /// checks. Null: the steps run once.
+    /// </summary>
+    private Func<bool>? UntilOf(MacroRule rule, IEnumerable<MacroRule> rules, StepContext ctx)
+    {
+        if (rule.UntilCheck is { } c) return () => HoldsCheck(c, ctx);
+        if (rule.UntilRule(rules) is { } other) return () => Holds(other, ctx);
+        return null;
+    }
+
+    /// <summary>
+    /// Do the steps once, or with <paramref name="until"/>: again and again until it is true. It is checked
+    /// before every step, so the loop stops soon after the picture or spot shows.
+    /// </summary>
+    private void DoSteps(List<MacroStep> steps, Func<bool>? until, StepContext actx)
+    {
+        var ct = actx.Token;
+        while (true)
+        {
+            foreach (var step in steps)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (until is not null && until()) return;
+                ExecuteStep(step, actx);
+            }
+            if (until is null || until()) return;
+            // A short breath between passes, so an empty or instant script does not spin the CPU.
+            if (ct.WaitHandle.WaitOne(20)) ct.ThrowIfCancellationRequested();
+        }
+    }
+
+    /// <summary>Wait until a "THEN IF" stage's checks hold. False when it gave up (<see cref="MacroRule.GiveUpMs"/>).</summary>
+    private bool WaitForStage(MacroRule stage, StepContext ctx, CancellationToken ct)
+    {
+        long start = Environment.TickCount64;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Holds(stage, ctx)) return true;
+            if (stage.GiveUpMs > 0 && Environment.TickCount64 - start >= stage.GiveUpMs) return false;
+            if (ct.WaitHandle.WaitOne(Math.Max(10, stage.CheckMs))) ct.ThrowIfCancellationRequested();
+        }
+    }
 
     private static string RuleLabel(MacroRule r) => r.Name.Length > 0 ? $"'{r.Name}'" : $"at {r.X},{r.Y}";
 
@@ -274,11 +322,18 @@ public sealed class PlaybackEngine
             try
             {
                 var actx = ctx with { Run = actor, Token = actor.Token };
-                foreach (var step in steps)
+                DoSteps(steps, UntilOf(rule, owner.Macro.Rules, ctx), actx);
+
+                // "THEN IF" stages: wait for each one's checks, then do its steps. Giving up skips that stage only.
+                foreach (var stage in rule.Then ?? new List<MacroRule>())
                 {
-                    actor.Token.ThrowIfCancellationRequested();
-                    ExecuteStep(step, actx);
+                    if (!WaitForStage(stage, ctx, actor.Token)) continue;
+                    var parsed = StepScript.Parse(stage.Script, FindMacroIdByName);
+                    if (!parsed.Ok)
+                        throw new InvalidOperationException($"variable {RuleLabel(rule)}, THEN IF: {parsed.Errors[0]}");
+                    DoSteps(parsed.Steps, UntilOf(stage, owner.Macro.Rules, ctx), actx);
                 }
+                actor.Token.ThrowIfCancellationRequested();
                 done = true;
             }
             finally

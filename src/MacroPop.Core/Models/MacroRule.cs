@@ -68,8 +68,12 @@ public sealed class RuleCheck
 /// </summary>
 public sealed class MacroRule
 {
+    /// <summary>Stable id, so other rules can point at this one (see <see cref="UntilRuleId"/>).</summary>
+    public string Id { get; set; } = NewId();
     public bool Enabled { get; set; } = true;
     public string Name { get; set; } = "";
+
+    public static string NewId() => Guid.NewGuid().ToString("N");
 
     // ---- IF
     public int X { get; set; }
@@ -108,6 +112,29 @@ public sealed class MacroRule
     public bool ReturnCursor { get; set; } = true;
     /// <summary>What the macro does when the steps are done: carry on, start again from the top, or stop.</summary>
     public RuleAfter After { get; set; } = RuleAfter.Continue;
+    /// <summary>
+    /// Set: the <see cref="Id"/> of another rule of the same macro. The steps run again and again until that
+    /// rule's checks hold. Null or empty: the steps run once.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UntilRuleId { get; set; }
+    /// <summary>
+    /// Set: the steps run again and again until this check holds (usually an area: "until this picture shows").
+    /// Used instead of <see cref="UntilRuleId"/> when both are set.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RuleCheck? UntilCheck { get; set; }
+
+    // ---- THEN IF
+    /// <summary>
+    /// "THEN IF" stages, done in order after the steps: each one waits until its own checks hold, then runs
+    /// its own script. A stage uses only its checks (X/Y/Color/Area/MoreChecks/MatchAny/Tolerance/Mode), CheckMs,
+    /// Script and <see cref="GiveUpMs"/>. Null or empty: no stages.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<MacroRule>? Then { get; set; }
+    /// <summary>Stages only: stop waiting after this long and skip the rest of the stages (0 = wait for as long as it takes).</summary>
+    public int GiveUpMs { get; set; }
 
     /// <summary>Editor only: the rule's card is folded to its title line.</summary>
     public bool Collapsed { get; set; }
@@ -117,8 +144,14 @@ public sealed class MacroRule
         var copy = (MacroRule)MemberwiseClone();
         copy.MoreChecks = (MoreChecks ?? new()).Select(c => c.Clone()).ToList();
         copy.Area = Area?.Clone();
+        copy.Then = Then?.Select(s => s.Clone()).ToList();
+        copy.UntilCheck = UntilCheck?.Clone();
         return copy;
     }
+
+    /// <summary>The rule this one repeats its steps until, if it is set and exists in <paramref name="rules"/>.</summary>
+    public MacroRule? UntilRule(IEnumerable<MacroRule> rules) =>
+        string.IsNullOrEmpty(UntilRuleId) ? null : rules.FirstOrDefault(r => r != this && r.Id == UntilRuleId);
 
     /// <summary>Whether a pixel value satisfies the first check. False when the color is not valid "#RRGGBB".</summary>
     public bool Matches(int rgb) => FirstCheck().Matches(rgb);

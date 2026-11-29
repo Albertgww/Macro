@@ -224,6 +224,169 @@ public class RulesAndRunMacroTests
     }
 
     [Fact]
+    public async Task Rule_Until_RepeatsItsStepsUntilTheOtherRuleSeesItsSpot()
+    {
+        // A fires on green and keeps pressing F until B's spot (red) shows; B then presses G once.
+        var b = new MacroRule { Name = "B", Color = "#FF0000", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Script = "key G" };
+        var a = new MacroRule { Name = "A", Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Script = "key F\nwait 5", UntilRuleId = b.Id };
+        var m = new Macro
+        {
+            Name = "m",
+            Playback = { LoopUntilStopped = true },
+            Steps = { new WaitStep { Ms = 20 } },
+            Rules = { a, b },
+        };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => sink.Snapshot().Count(l => l == "down F") >= 3); // it repeats, green or not
+        sink.Pixel = 0xFF0000;
+        await WaitFor(() => sink.Snapshot().Contains("down G"));
+        int fs = sink.Snapshot().Count(l => l == "down F");
+        await Task.Delay(100);
+        Assert.Equal(fs, sink.Snapshot().Count(l => l == "down F")); // stopped repeating
+
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public async Task Rule_ThenIf_WaitsForEachStageInOrder()
+    {
+        // IF green: F. THEN IF red: G. THEN IF blue: H (gives up after 100 ms if it never shows).
+        var rule = new MacroRule
+        {
+            Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Repeat = RuleRepeat.OncePerRun,
+            Script = "key F",
+            Then = new()
+            {
+                new MacroRule { Color = "#FF0000", Tolerance = 0, CheckMs = 10, Script = "key G" },
+                new MacroRule { Color = "#0000FF", Tolerance = 0, CheckMs = 10, GiveUpMs = 100, Script = "key H" },
+            },
+        };
+        var m = new Macro { Name = "m", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 20 } }, Rules = { rule } };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => sink.Snapshot().Contains("down F"));
+        await Task.Delay(60);
+        Assert.DoesNotContain("down G", sink.Snapshot()); // still waiting for red
+        sink.Pixel = 0xFF0000;
+        await WaitFor(() => sink.Snapshot().Contains("down G"));
+        await Task.Delay(200);
+        Assert.DoesNotContain("down H", sink.Snapshot()); // blue never showed: gave up
+
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public async Task Rule_ThenIf_GivingUpSkipsOnlyThatStage()
+    {
+        // IF green: F. THEN IF blue (gives up after 50 ms): H. THEN IF green: G. Blue never shows, so H is
+        // skipped and G still runs.
+        var rule = new MacroRule
+        {
+            Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Repeat = RuleRepeat.OncePerRun,
+            Script = "key F",
+            Then = new()
+            {
+                new MacroRule { Color = "#0000FF", Tolerance = 0, CheckMs = 10, GiveUpMs = 50, Script = "key H" },
+                new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, Script = "key G" },
+            },
+        };
+        var m = new Macro { Name = "m", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 20 } }, Rules = { rule } };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => sink.Snapshot().Contains("down G"));
+        Assert.DoesNotContain("down H", sink.Snapshot());
+
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public async Task Rule_ThenIf_StageRepeatsUntilAnotherRuleSeesItsSpot()
+    {
+        // IF green: F, THEN IF green: G over and over until "stop" (red) shows.
+        var stop = new MacroRule { Name = "stop", Enabled = false, Color = "#FF0000", Tolerance = 0, CheckMs = 10 };
+        var rule = new MacroRule
+        {
+            Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Repeat = RuleRepeat.OncePerRun,
+            Script = "key F",
+            Then = new() { new MacroRule { Color = "#00FF00", Tolerance = 0, CheckMs = 10, Script = "key G\nwait 5", UntilRuleId = stop.Id } },
+        };
+        var m = new Macro { Name = "m", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 20 } }, Rules = { rule, stop } };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => sink.Snapshot().Count(l => l == "down G") >= 3);
+        sink.Pixel = 0xFF0000;
+        await Task.Delay(60);
+        int gs = sink.Snapshot().Count(l => l == "down G");
+        await Task.Delay(100);
+        Assert.Equal(gs, sink.Snapshot().Count(l => l == "down G"));
+
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public async Task Rule_UntilPicture_RepeatsUntilItsOwnAreaShows()
+    {
+        // Green: press F over and over until the area looks red (its own "until" picture).
+        var red = Enumerable.Repeat(0xFF0000, 10 * 10).ToArray();
+        var rule = new MacroRule
+        {
+            Color = "#00FF00", Tolerance = 0, CheckMs = 10, PauseMacro = false, ReturnCursor = false, Repeat = RuleRepeat.OncePerRun,
+            Script = "key F\nwait 5",
+            UntilCheck = new RuleCheck { X = 5, Y = 5, Area = AreaSpec.From(red, 10, 10, 10, 10), Tolerance = 0 },
+        };
+        var m = new Macro { Name = "m", Playback = { LoopUntilStopped = true }, Steps = { new WaitStep { Ms = 20 } }, Rules = { rule } };
+        var (engine, sink, _) = Setup(m);
+        var task = engine.Start(m)!;
+
+        sink.Pixel = 0x00FF00;
+        await WaitFor(() => sink.Snapshot().Count(l => l == "down F") >= 3);
+        sink.Pixel = 0xFF0000;
+        await Task.Delay(60);
+        int fs = sink.Snapshot().Count(l => l == "down F");
+        await Task.Delay(100);
+        Assert.Equal(fs, sink.Snapshot().Count(l => l == "down F"));
+
+        engine.StopAll();
+        await task;
+    }
+
+    [Fact]
+    public void Rule_Clone_CopiesThenStages()
+    {
+        var r = new MacroRule { Then = new() { new MacroRule { Script = "key G" } } };
+        var c = r.Clone();
+        Assert.NotSame(r.Then[0], c.Then![0]);
+        Assert.Equal("key G", c.Then[0].Script);
+    }
+
+    [Fact]
+    public void Rule_Until_IgnoresAMissingOrSelfTarget()
+    {
+        var a = new MacroRule();
+        a.UntilRuleId = a.Id;
+        Assert.Null(a.UntilRule(new[] { a }));
+        a.UntilRuleId = "nope";
+        Assert.Null(a.UntilRule(new[] { a }));
+        var b = new MacroRule();
+        a.UntilRuleId = b.Id;
+        Assert.Same(b, a.UntilRule(new[] { a, b }));
+        Assert.NotEqual(a.Id, b.Id);
+    }
+
+    [Fact]
     public async Task Rule_WhileTrue_Repeats_AndIsNotFlipsTheMatch()
     {
         var m = new Macro
